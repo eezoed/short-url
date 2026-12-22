@@ -43,6 +43,7 @@ unknown: "Something went wrong. Please try again.",
 };const PAGE_SIZE = 20;
 const $ = (id) => document.getElementById(id);const state = {
 query: "",
+sort: "newest",
 page: 1,
 total: 0,
 items: [],
@@ -184,7 +185,12 @@ $("stat-top-count").textContent = "";
 }function renderLinks() {
 const list = $("links");
 const template = $("link-template");
-list.replaceChildren();for (const link of state.items) {
+list.replaceChildren();// Sort the currently loaded page client-side (no backend API change needed)
+const visibleItems = [...state.items].sort((a, b) => {
+if (state.sort === "clicks") return b.clicks - a.clicks;
+if (state.sort === "alpha") return a.slug.localeCompare(b.slug);
+return b.created_at - a.created_at;
+});for (const link of visibleItems) {
 const item = template.content.firstElementChild.cloneNode(true);// Host monogram avatar with deterministic accent tint
 const initial = getHostInitial(link.url);
 const avatar = item.querySelector(".avatar");
@@ -221,7 +227,7 @@ item.querySelector(".delete").addEventListener("click", () => confirmDelete(link
 list.append(item);
 }const pages = Math.max(1, Math.ceil(state.total / PAGE_SIZE));
 renderStats(pages);$("total").textContent = MESSAGES.total(state.total);
-$("empty").hidden = state.items.length > 0;
+$("empty").hidden = visibleItems.length > 0;
 $("empty-title").textContent = state.query ? MESSAGES.noResultsTitle : MESSAGES.noLinksTitle;
 $("empty-desc").textContent = state.query ? MESSAGES.noResultsDesc : MESSAGES.noLinksDesc;$("pager").hidden = pages <= 1;
 $("page-info").textContent = MESSAGES.pageInfo(state.page, pages);
@@ -370,6 +376,8 @@ form.reset();
 $("login-password").type = "password";
 $("icon-eye").hidden = false;
 $("icon-eye-off").hidden = true;
+$("toggle-password").setAttribute("aria-label", "Show password");
+$("toggle-password").title = "Show password";
 await enterApp(await api("/api/session"));
 } catch (error) {
 const el = $("login-error");
@@ -423,7 +431,10 @@ $("edit-form").addEventListener("submit", onEditSubmit);
 $("edit-cancel").addEventListener("click", () => $("edit-dialog").close());
 $("edit-close").addEventListener("click", () => $("edit-dialog").close());
 $("confirm-form").addEventListener("submit", onConfirmSubmit);
-$("import").addEventListener("click", onImport);bindDialogBackdropClose($("edit-dialog"));
+$("import").addEventListener("click", onImport);$("sort").addEventListener("change", (event) => {
+state.sort = event.target.value;
+renderLinks();
+});bindDialogBackdropClose($("edit-dialog"));
 bindDialogBackdropClose($("confirm-dialog"));$("prev").addEventListener("click", () => {
 state.page--;
 loadLinks();

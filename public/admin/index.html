@@ -257,7 +257,14 @@
           </svg>
           <input type="search" id="search" placeholder="Search slugs, URLs, or notes..." autocomplete="off">
         </div>
-        <span class="total-label" id="total">0 total</span>
+        <div class="toolbar-right">
+          <span class="total-label" id="total">0 total</span>
+          <select id="sort" aria-label="Sort links">
+            <option value="newest">Newest first</option>
+            <option value="clicks">Most clicked</option>
+            <option value="alpha">Slug A → Z</option>
+          </select>
+        </div>
       </div>
 
       <ul class="links" id="links"></ul>

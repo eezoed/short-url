@@ -1,3 +1,12 @@
+function escapeHtml(value: string): string {
+return value
+.replace(/&/g, "&")
+.replace(/</g, "<")
+.replace(/>/g, ">")
+.replace(/"/g, """)
+.replace(/'/g, "'");
+}
+
 function renderCard(
 title: string,
 badge: string,
@@ -5,27 +14,29 @@ heading: string,
 message: string,
 isNotFound: boolean,
 ): string {
+const safeTitle = escapeHtml(title);
+const safeBadge = escapeHtml(badge);
+const safeHeading = escapeHtml(heading);
+const safeMessage = escapeHtml(message);
 const badgeClass = isNotFound ? "badge badge-error" : "badge";
 const headingClass = isNotFound ? "code-404" : "code-home";
+const buttonHref = isNotFound ? "/" : "/admin";
 const buttonLabel = isNotFound ? "Back to homepage" : "Open admin login";
 
 return `
-
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <path d="m12 19-7-7 7-7"></path>
-        <path d="M19 12H5"></path>
-      </svg>
 
 const HTML_HEADERS = {
 "Content-Type": "text/html; charset=utf-8",
 "Cache-Control": "no-store",
 };
 
-export function notFoundPage(): Response {
+export function notFoundPage(slug?: string): Response {
+const truncated = slug && slug.length > 40 ? ${slug.slice(0, 40)}… : slug;
+const badge = truncated ? /${truncated} : "Link not found";
 return new Response(
 renderCard(
 "404 Not Found",
-"Link not found",
+badge,
 "404",
 "Double-check the spelling of this link — it may have been removed or renamed by the owner.",
 true,

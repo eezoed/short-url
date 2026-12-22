@@ -47,7 +47,7 @@ return notFoundPage();
 if (!slug || slug.includes("/")) return notFoundPage();
 
 const target = await findUrl(env.DB, slug);
-if (!target) return notFoundPage();
+if (!target) return notFoundPage(slug);
 
 // Count the click after responding so the redirect isn't slowed down.
 // HEAD requests are usually link-preview bots, so they don't count.

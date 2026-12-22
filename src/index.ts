@@ -21,7 +21,12 @@ return new Response("Internal error", { status: 500 });
 },
 } satisfies ExportedHandler;
 
-async function handleShortLink(request: Request, env: Env, ctx: ExecutionContext, url: URL): Promise {
+async function handleShortLink(
+request: Request,
+env: Env,
+ctx: ExecutionContext,
+url: URL,
+): Promise {
 if (request.method !== "GET" && request.method !== "HEAD") {
 return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
 }
@@ -40,7 +45,9 @@ Location: home || ${url.origin}/admin,
 
 let slug: string;
 try {
-slug = decodeURIComponent(url.pathname.slice(1).replace(//$/, ""));
+const rawPath = url.pathname.slice(1);
+const trimmedPath = rawPath.endsWith("/") ? rawPath.slice(0, -1) : rawPath;
+slug = decodeURIComponent(trimmedPath);
 } catch {
 return notFoundPage();
 }
@@ -52,7 +59,9 @@ if (!target) return notFoundPage(slug);
 // Count the click after responding so the redirect isn't slowed down.
 // HEAD requests are usually link-preview bots, so they don't count.
 if (request.method === "GET") {
-ctx.waitUntil(recordClick(env.DB, slug, Math.floor(Date.now() / 1000)).catch((err) => console.error(err)));
+ctx.waitUntil(
+recordClick(env.DB, slug, Math.floor(Date.now() / 1000)).catch((err) => console.error(err)),
+);
 }
 
 return new Response(null, {

@@ -1,4 +1,6 @@
-"use strict";// All UI strings and error messages (English only)
+"use strict";
+
+// All UI strings and error messages (English only)
 const MESSAGES = {
 appName: "Shortener",
 created: "Created",
@@ -37,28 +39,42 @@ reserved_slug: "That slug is reserved. Please pick another.",
 slug_taken: "That slug is already taken.",
 invalid_note: "Notes are limited to 500 characters.",
 not_found: "That link no longer exists.",
-network: "Network error. Please try again.",
+network: "Could not reach the server. Please try again.",
 unknown: "Something went wrong. Please try again.",
 },
-};const PAGE_SIZE = 20;
-const $ = (id) => document.getElementById(id);const state = {
+};
+
+const PAGE_SIZE = 20;
+const $ = (id) => document.getElementById(id);
+
+const state = {
 query: "",
 sort: "newest",
 page: 1,
 total: 0,
 items: [],
 editing: null,
-};function errorText(code, ...args) {
+};
+
+function errorText(code, ...args) {
 const value = MESSAGES.errors[code] ?? MESSAGES.errors.unknown;
 return typeof value === "function" ? value(...args) : value;
-}// --- API ---class ApiError extends Error {
+}
+
+// --- API ---
+
+class ApiError extends Error {
 constructor(code, status, data = {}) {
 super(code);
 this.code = code;
 this.status = status;
 this.data = data;
 }
-}async function api(path, options = {}) {
+}
+
+async function api(path, options = {}) {
+const controller = new AbortController();
+const timeout = setTimeout(() => controller.abort(), 10000);
 let response;
 try {
 response = await fetch(path, {
@@ -66,9 +82,12 @@ method: options.method ?? "GET",
 headers: options.body ? { "Content-Type": "application/json" } : undefined,
 body: options.body ? JSON.stringify(options.body) : undefined,
 credentials: "same-origin",
+signal: controller.signal,
 });
 } catch {
 throw new ApiError("network", 0);
+} finally {
+clearTimeout(timeout);
 }
 const data = await response.json().catch(() => ({}));
 if (response.status === 401 && data.error === "unauthorized") {
@@ -77,32 +96,50 @@ throw new ApiError("unauthorized", 401);
 }
 if (!response.ok) throw new ApiError(data.error ?? "unknown", response.status, data);
 return data;
-}// --- UI Helpers ---function showView(name) {
-for (const id of ["loading", "not-configured", "login", "app"]) {
-$(id).hidden = id !== name;
 }
-// Keep top bar visible only inside the authenticated dashboard for a clean login screen
-$("topbar").hidden = name !== "app";
-$("logout").hidden = name !== "app";
-}function shortUrl(slug) {
+
+// --- UI Helpers ---
+
+function showView(name) {
+for (const id of ["loading", "not-configured", "login", "app"]) {
+const el = $(id);
+if (el) el.hidden = id !== name;
+}
+const topbar = $("topbar");
+if (topbar) topbar.hidden = name !== "app";
+const logout = $("logout");
+if (logout) logout.hidden = name !== "app";
+}
+
+function shortUrl(slug) {
 return ${location.origin}/${slug};
-}function shortHref(slug) {
+}
+
+function shortHref(slug) {
 return ${location.origin}/${encodeURIComponent(slug)};
-}function showError(el, error) {
-if (error.code === "unauthorized") return;
+}
+
+function showError(el, error) {
+if (!el || error.code === "unauthorized") return;
 el.textContent = errorText(error.code);
 el.hidden = false;
-}let toastTimer;
+}
+
+let toastTimer;
 function toast(message, isError = false) {
 const el = $("toast");
-$("toast-text").textContent = message;
+const text = $("toast-text");
+if (!el || !text) return;
+text.textContent = message;
 el.classList.toggle("toast-error", isError);
 el.hidden = false;
 clearTimeout(toastTimer);
 toastTimer = setTimeout(() => {
 el.hidden = true;
 }, 2400);
-}// Clipboard helper with fallback (avoids native prompt dialogs)
+}
+
+// Clipboard helper with fallback (avoids native prompt dialogs)
 async function copy(text) {
 try {
 await navigator.clipboard.writeText(text);
@@ -124,14 +161,18 @@ else toast("Copy failed — select link manually", true);
 toast("Copy failed — select link manually", true);
 }
 }
-}function getHostInitial(rawUrl) {
+}
+
+function getHostInitial(rawUrl) {
 try {
 const host = new URL(rawUrl).hostname.replace(/^www./, "");
 return host.charAt(0).toUpperCase() || "L";
 } catch {
 return "L";
 }
-}function formatDate(seconds) {
+}
+
+function formatDate(seconds) {
 const date = new Date(seconds * 1000);
 const diff = (date.getTime() - Date.now()) / 1000;
 const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
@@ -147,9 +188,17 @@ for (const [unit, size] of units) {
 if (Math.abs(diff) >= size) return rtf.format(Math.round(diff / size), unit);
 }
 return MESSAGES.justNow;
-}function fullDate(seconds) {
+}
+
+function fullDate(seconds) {
 return new Date(seconds * 1000).toLocaleString("en");
-}// --- Link List & KPI Stats ---let listRequest = 0;async function loadLinks() {
+}
+
+// --- Link List & KPI Stats ---
+
+let listRequest = 0;
+
+async function loadLinks() {
 const requestId = ++listRequest;
 const params = new URLSearchParams({ page: String(state.page), pageSize: String(PAGE_SIZE) });
 if (state.query) params.set("q", state.query);
@@ -168,13 +217,21 @@ renderLinks();
 } catch (error) {
 if (error.code !== "unauthorized") toast(errorText(error.code), true);
 }
-}function renderStats(pages) {
+}
+
+function renderStats(pages) {
 $("stat-total-label").textContent = state.query ? "Matching links" : "Total links";
-$("stat-total").textContent = state.total.toLocaleString();// /api/links returns one page at a time; clarify label when multiple pages exist
+$("stat-total").textContent = state.total.toLocaleString();
+
+// /api/links returns one page at a time; clarify label when multiple pages exist
 const isMultiPage = pages > 1;
 $("stat-clicks-label").textContent = isMultiPage ? "Clicks (this page)" : "Total clicks";
-$("stat-top-label").textContent = isMultiPage ? "Top link (this page)" : "Top link";const pageClicks = state.items.reduce((sum, item) => sum + item.clicks, 0);
-$("stat-clicks").textContent = pageClicks.toLocaleString();if (state.items.length > 0) {
+$("stat-top-label").textContent = isMultiPage ? "Top link (this page)" : "Top link";
+
+const pageClicks = state.items.reduce((sum, item) => sum + item.clicks, 0);
+$("stat-clicks").textContent = pageClicks.toLocaleString();
+
+if (state.items.length > 0) {
 const top = state.items.reduce((best, cur) => (cur.clicks > best.clicks ? cur : best));
 $("stat-top-slug").textContent = /${top.slug};
 $("stat-top-count").textContent = MESSAGES.clicks(top.clicks);
@@ -182,16 +239,24 @@ $("stat-top-count").textContent = MESSAGES.clicks(top.clicks);
 $("stat-top-slug").textContent = "—";
 $("stat-top-count").textContent = "";
 }
-}function renderLinks() {
+}
+
+function renderLinks() {
 const list = $("links");
 const template = $("link-template");
-list.replaceChildren();// Sort the currently loaded page client-side (no backend API change needed)
+list.replaceChildren();
+
+// Sort the currently loaded page client-side (no backend API change needed)
 const visibleItems = [...state.items].sort((a, b) => {
 if (state.sort === "clicks") return b.clicks - a.clicks;
 if (state.sort === "alpha") return a.slug.localeCompare(b.slug);
 return b.created_at - a.created_at;
-});for (const link of visibleItems) {
-const item = template.content.firstElementChild.cloneNode(true);// Host monogram avatar with deterministic accent tint
+});
+
+for (const link of visibleItems) {
+const item = template.content.firstElementChild.cloneNode(true);
+
+// Host monogram avatar with deterministic accent tint
 const initial = getHostInitial(link.url);
 const avatar = item.querySelector(".avatar");
 avatar.textContent = initial;
@@ -225,17 +290,31 @@ item.querySelector(".edit").addEventListener("click", () => openEdit(link));
 item.querySelector(".delete").addEventListener("click", () => confirmDelete(link));
 
 list.append(item);
-}const pages = Math.max(1, Math.ceil(state.total / PAGE_SIZE));
-renderStats(pages);$("total").textContent = MESSAGES.total(state.total);
+
+
+}
+
+const pages = Math.max(1, Math.ceil(state.total / PAGE_SIZE));
+renderStats(pages);
+
+$("total").textContent = MESSAGES.total(state.total);
 $("empty").hidden = visibleItems.length > 0;
 $("empty-title").textContent = state.query ? MESSAGES.noResultsTitle : MESSAGES.noLinksTitle;
-$("empty-desc").textContent = state.query ? MESSAGES.noResultsDesc : MESSAGES.noLinksDesc;$("pager").hidden = pages <= 1;
+$("empty-desc").textContent = state.query ? MESSAGES.noResultsDesc : MESSAGES.noLinksDesc;
+
+$("pager").hidden = pages <= 1;
 $("page-info").textContent = MESSAGES.pageInfo(state.page, pages);
 $("prev").disabled = state.page <= 1;
 $("next").disabled = state.page >= pages;
-}// --- Create ---// Same alphabet and length as randomSlug() in src/links.ts
+}
+
+// --- Create ---
+
+// Same alphabet and length as randomSlug() in src/links.ts
 const SLUG_ALPHABET = "ABCDEFGHJKMNPQRSTWXYZabcdefhijkmnprstwxyz2345678";
-const RANDOM_SLUG_LENGTH = 6;function randomSlug() {
+const RANDOM_SLUG_LENGTH = 6;
+
+function randomSlug() {
 const limit = 256 - (256 % SLUG_ALPHABET.length);
 let slug = "";
 while (slug.length < RANDOM_SLUG_LENGTH) {
@@ -246,19 +325,29 @@ slug += SLUG_ALPHABET[byte % SLUG_ALPHABET.length];
 }
 }
 return slug;
-}let slugIsRandom = false;function setRandomSlug(slug) {
+}
+
+let slugIsRandom = false;
+
+function setRandomSlug(slug) {
 $("create-form").slug.value = slug;
 slugIsRandom = slug !== "";
 $("slug-hint").hidden = !slugIsRandom;
-}function onCreateUrlInput(event) {
+}
+
+function onCreateUrlInput(event) {
 const hasUrl = event.target.value.trim() !== "";
 const slugField = $("create-form").slug;
 if (hasUrl && slugField.value === "") setRandomSlug(randomSlug());
 else if (!hasUrl && slugIsRandom) setRandomSlug("");
-}function onCreateSlugInput() {
+}
+
+function onCreateSlugInput() {
 slugIsRandom = false;
 $("slug-hint").hidden = true;
-}async function onCreate(event) {
+}
+
+async function onCreate(event) {
 event.preventDefault();
 const form = event.currentTarget;
 const button = form.querySelector("button[type=submit]");
@@ -295,7 +384,11 @@ showError($("create-error"), error);
 } finally {
 button.disabled = false;
 }
-}// --- Edit ---function openEdit(link) {
+}
+
+// --- Edit ---
+
+function openEdit(link) {
 state.editing = link;
 const form = $("edit-form");
 form.slug.value = link.slug;
@@ -304,11 +397,15 @@ form.note.value = link.note;
 $("rename-warning").hidden = true;
 $("edit-error").hidden = true;
 $("edit-dialog").showModal();
-}function onEditSlugInput(event) {
+}
+
+function onEditSlugInput(event) {
 const warning = $("rename-warning");
 warning.textContent = MESSAGES.renameWarning(state.editing.slug);
 warning.hidden = event.target.value.trim() === state.editing.slug;
-}async function onEditSubmit(event) {
+}
+
+async function onEditSubmit(event) {
 event.preventDefault();
 const form = event.currentTarget;
 const button = form.querySelector("button[type=submit]");
@@ -327,11 +424,19 @@ showError($("edit-error"), error);
 } finally {
 button.disabled = false;
 }
-}// --- Delete ---let pendingDelete = null;function confirmDelete(link) {
+}
+
+// --- Delete ---
+
+let pendingDelete = null;
+
+function confirmDelete(link) {
 pendingDelete = link;
 $("confirm-text").textContent = MESSAGES.deleteConfirm(link.slug);
 $("confirm-dialog").showModal();
-}async function onConfirmSubmit(event) {
+}
+
+async function onConfirmSubmit(event) {
 const link = pendingDelete;
 pendingDelete = null;
 if (!link || event.submitter?.value !== "confirm") return;
@@ -342,7 +447,11 @@ await loadLinks();
 } catch (error) {
 if (error.code !== "unauthorized") toast(errorText(error.code), true);
 }
-}// --- Legacy KV Import ---async function onImport() {
+}
+
+// --- Legacy KV Import ---
+
+async function onImport() {
 const button = $("import");
 const output = $("import-result");
 button.disabled = true;
@@ -360,11 +469,17 @@ if (error.code !== "unauthorized") toast(errorText(error.code), true);
 button.disabled = false;
 button.textContent = MESSAGES.importButton;
 }
-}// --- Session & Initialization ---async function enterApp(session) {
+}
+
+// --- Session & Initialization ---
+
+async function enterApp(session) {
 showView("app");
 $("import-card").hidden = !session.legacyKv;
 await loadLinks();
-}async function onLogin(event) {
+}
+
+async function onLogin(event) {
 event.preventDefault();
 const form = event.currentTarget;
 const button = form.querySelector("button[type=submit]");
@@ -373,11 +488,17 @@ button.disabled = true;
 try {
 await api("/api/login", { method: "POST", body: { password: form.password.value } });
 form.reset();
-$("login-password").type = "password";
-$("icon-eye").hidden = false;
-$("icon-eye-off").hidden = true;
-$("toggle-password").setAttribute("aria-label", "Show password");
-$("toggle-password").title = "Show password";
+const pwdInput = $("login-password");
+if (pwdInput) pwdInput.type = "password";
+const eye = $("icon-eye");
+const eyeOff = $("icon-eye-off");
+const toggle = $("toggle-password");
+if (eye) eye.hidden = false;
+if (eyeOff) eyeOff.hidden = true;
+if (toggle) {
+toggle.setAttribute("aria-label", "Show password");
+toggle.title = "Show password";
+}
 await enterApp(await api("/api/session"));
 } catch (error) {
 const el = $("login-error");
@@ -393,69 +514,116 @@ showError(el, error);
 } finally {
 button.disabled = false;
 }
-}async function onLogout() {
+}
+
+async function onLogout() {
 await api("/api/logout", { method: "POST", body: {} }).catch(() => {});
 state.items = [];
 $("links").replaceChildren();
 $("create-result").hidden = true;
 showView("login");
-}function bindDialogBackdropClose(dialog) {
+}
+
+function bindDialogBackdropClose(dialog) {
+if (!dialog) return;
 dialog.addEventListener("click", (event) => {
 if (event.target === dialog) dialog.close();
 });
-}async function init() {
+}
+
+async function init() {
+try {
 document.title = ${location.host} · ${MESSAGES.appName};
-$("site-name").textContent = location.host;
-$("login-host").textContent = location.host;for (const el of document.querySelectorAll(".prefix")) {
-el.textContent = ${location.host}/;
-el.title = ${location.origin}/;
-}// Toggle password visibility on login screen
-$("toggle-password").addEventListener("click", () => {
-const input = $("login-password");
-const showing = input.type === "password";
-input.type = showing ? "text" : "password";
-$("icon-eye").hidden = showing;
-$("icon-eye-off").hidden = !showing;
-const label = showing ? "Hide password" : "Show password";
-$("toggle-password").setAttribute("aria-label", label);
-$("toggle-password").title = label;
-});$("logout").addEventListener("click", onLogout);
-$("login-form").addEventListener("submit", onLogin);
-$("create-form").addEventListener("submit", onCreate);
-$("create-form").url.addEventListener("input", onCreateUrlInput);
-$("create-form").slug.addEventListener("input", onCreateSlugInput);
-$("reroll").addEventListener("click", () => setRandomSlug(randomSlug()));
-$("edit-form").slug.addEventListener("input", onEditSlugInput);
-$("result-copy").addEventListener("click", () => copy($("result-link").textContent));
-$("edit-form").addEventListener("submit", onEditSubmit);
-$("edit-cancel").addEventListener("click", () => $("edit-dialog").close());
-$("edit-close").addEventListener("click", () => $("edit-dialog").close());
-$("confirm-form").addEventListener("submit", onConfirmSubmit);
-$("import").addEventListener("click", onImport);$("sort").addEventListener("change", (event) => {
-state.sort = event.target.value;
-renderLinks();
-});bindDialogBackdropClose($("edit-dialog"));
-bindDialogBackdropClose($("confirm-dialog"));$("prev").addEventListener("click", () => {
-state.page--;
-loadLinks();
+const siteName = $("site-name");
+if (siteName) siteName.textContent = location.host;
+const loginHost = $("login-host");
+if (loginHost) loginHost.textContent = location.host;
+
+for (const el of document.querySelectorAll(".prefix")) {
+  el.textContent = `${location.host}/`;
+  el.title = `${location.origin}/`;
+}
+
+$("toggle-password")?.addEventListener("click", () => {
+  const input = $("login-password");
+  if (!input) return;
+  const showing = input.type === "password";
+  input.type = showing ? "text" : "password";
+  const eye = $("icon-eye");
+  const eyeOff = $("icon-eye-off");
+  if (eye) eye.hidden = showing;
+  if (eyeOff) eyeOff.hidden = !showing;
+  const label = showing ? "Hide password" : "Show password";
+  const toggle = $("toggle-password");
+  if (toggle) {
+    toggle.setAttribute("aria-label", label);
+    toggle.title = label;
+  }
 });
-$("next").addEventListener("click", () => {
-state.page++;
-loadLinks();
-});let searchTimer;
-$("search").addEventListener("input", (event) => {
-clearTimeout(searchTimer);
-searchTimer = setTimeout(() => {
-state.query = event.target.value.trim();
-state.page = 1;
-loadLinks();
-}, 250);
-});try {
+
+$("logout")?.addEventListener("click", onLogout);
+$("login-form")?.addEventListener("submit", onLogin);
+const createForm = $("create-form");
+createForm?.addEventListener("submit", onCreate);
+createForm?.url?.addEventListener("input", onCreateUrlInput);
+createForm?.slug?.addEventListener("input", onCreateSlugInput);
+$("reroll")?.addEventListener("click", () => setRandomSlug(randomSlug()));
+$("edit-form")?.slug?.addEventListener("input", onEditSlugInput);
+$("result-copy")?.addEventListener("click", () => copy($("result-link")?.textContent || ""));
+$("edit-form")?.addEventListener("submit", onEditSubmit);
+$("edit-cancel")?.addEventListener("click", () => $("edit-dialog")?.close());
+$("edit-close")?.addEventListener("click", () => $("edit-dialog")?.close());
+$("confirm-form")?.addEventListener("submit", onConfirmSubmit);
+$("import")?.addEventListener("click", onImport);
+
+$("sort")?.addEventListener("change", (event) => {
+  state.sort = event.target.value;
+  renderLinks();
+});
+
+bindDialogBackdropClose($("edit-dialog"));
+bindDialogBackdropClose($("confirm-dialog"));
+
+$("prev")?.addEventListener("click", () => {
+  state.page--;
+  loadLinks();
+});
+$("next")?.addEventListener("click", () => {
+  state.page++;
+  loadLinks();
+});
+
+let searchTimer;
+$("search")?.addEventListener("input", (event) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    state.query = event.target.value.trim();
+    state.page = 1;
+    loadLinks();
+  }, 250);
+});
+
+
+} catch (err) {
+console.error("Admin init error:", err);
+}
+
+try {
 const session = await api("/api/session");
-if (!session.configured) showView("not-configured");
+if (session.configured === false) showView("not-configured");
 else if (session.authenticated) await enterApp(session);
 else showView("login");
-} catch {
+} catch (err) {
+console.error("Session check failed:", err);
 showView("login");
+if (err && err.code === "network") {
+const loginErr = $("login-error");
+if (loginErr) {
+loginErr.textContent = MESSAGES.errors.network;
+loginErr.hidden = false;
 }
-}init();
+}
+}
+}
+
+init();

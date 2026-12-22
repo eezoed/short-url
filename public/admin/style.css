@@ -459,7 +459,8 @@ color: var(--fg-soft);
 input[type="text"],
 input[type="url"],
 input[type="password"],
-input[type="search"] {
+input[type="search"],
+select {
 width: 100%;
 min-width: 0;
 height: 42px;
@@ -474,11 +475,22 @@ outline: none;
 transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
 
+select {
+width: auto;
+height: 40px;
+padding: 0 12px;
+font-size: 12.5px;
+font-weight: 500;
+background: var(--surface);
+cursor: pointer;
+}
+
 input::placeholder {
 color: var(--subtle);
 }
 
-input:focus {
+input:focus,
+select:focus {
 border-color: var(--accent-hover);
 background: #18181b;
 box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.14);
@@ -811,10 +823,12 @@ display: flex;
 align-items: center;
 justify-content: space-between;
 gap: 12px;
+flex-wrap: wrap;
 }
 
 .list-toolbar .search {
 flex: 1;
+min-width: 220px;
 max-width: 440px;
 }
 
@@ -823,11 +837,18 @@ background: var(--surface);
 border-color: var(--border-strong);
 }
 
+.toolbar-right {
+display: flex;
+align-items: center;
+gap: 12px;
+}
+
 .total-label {
 flex-shrink: 0;
 font-size: 12px;
 font-weight: 500;
 color: var(--muted);
+white-space: nowrap;
 }
 
 .links {
@@ -1315,15 +1336,15 @@ display: none;
 .list-toolbar {
 flex-direction: column;
 align-items: stretch;
-gap: 8px;
+gap: 10px;
 }
 
 .list-toolbar .search {
 max-width: none;
 }
 
-.total-label {
-align-self: flex-end;
+.toolbar-right {
+justify-content: space-between;
 }
 
 .link-card {

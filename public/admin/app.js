@@ -1,246 +1,209 @@
 "use strict";
 
+// All UI strings and error messages (English only, plain string concatenation with no backticks)
 const MESSAGES = {
-  zh: {
-    appName: "短網址",
-    logout: "登出",
-    notConfiguredTitle: "尚未設定密碼",
-    notConfiguredBody: "請在 Cloudflare 後台替這個 Worker 加上名為 ADMIN_PASSWORD 的 Secret，然後重新整理這個頁面。",
-    loginTitle: "登入",
-    password: "密碼",
-    login: "登入",
-    createTitle: "建立短網址",
-    targetUrl: "目標網址",
-    slug: "短碼",
-    slugHint: "已自動產生，可以改成你想要的",
-    slugPlaceholder: "輸入網址後自動產生",
-    reroll: "換一個",
-    note: "備註（選填）",
-    noteLabel: "備註",
-    notePlaceholder: "方便之後搜尋",
-    create: "建立",
-    created: "已建立",
-    copy: "複製",
-    copied: "已複製",
-    linksTitle: "所有短網址",
-    total: (n) => `共 ${n} 條`,
-    searchPlaceholder: "搜尋短碼、網址或備註",
-    noLinks: "還沒有短網址，從上面建立第一條吧。",
-    noResults: "找不到符合的短網址。",
-    prev: "上一頁",
-    next: "下一頁",
-    pageInfo: (page, pages) => `${page} / ${pages}`,
-    clicks: (n) => `${n.toLocaleString()} 次點擊`,
-    justNow: "剛剛",
-    edit: "編輯",
-    delete: "刪除",
-    editTitle: "編輯短網址",
-    renameWarning: (slug) => `改了短碼後，舊的「${slug}」會失效，已經分享出去的連結會打不開。`,
-    cancel: "取消",
-    save: "儲存",
-    saved: "已儲存",
-    deleteTitle: "刪除短網址？",
-    deleteConfirm: (slug) => `「${slug}」刪除後就無法再使用，這個動作無法復原。`,
-    deleted: "已刪除",
-    importTitle: "從舊版 KV 匯入",
-    importBody: "偵測到 LEGACY_KV 綁定。可以把舊版 Url-Shorten-Worker 的短網址匯入到這裡，已存在的短碼會略過。",
-    importButton: "開始匯入",
-    importing: "匯入中…",
-    importDone: (imported, skipped) => `匯入 ${imported} 條，略過 ${skipped} 筆。`,
-    errors: {
-      wrong_password: "密碼錯誤。",
-      wrongPasswordRemaining: (n) => (n > 0 ? `密碼錯誤，還可以再試 ${n} 次。` : "密碼錯誤，嘗試次數已用完，請 15 分鐘後再試。"),
-      too_many_attempts: (minutes) => `嘗試太多次，請 ${minutes} 分鐘後再試。`,
-      not_configured: "尚未設定 ADMIN_PASSWORD。",
-      invalid_url: "請輸入以 http:// 或 https:// 開頭的完整網址。",
-      invalid_slug: "短碼只能包含文字、數字和 - _ . ~，不能以 . 開頭，最多 64 字。",
-      reserved_slug: "這個短碼是系統保留字，請換一個。",
-      slug_taken: "這個短碼已經有人用了。",
-      invalid_note: "備註最多 500 字。",
-      not_found: "找不到這條短網址，可能已被刪除。",
-      network: "連線失敗，請稍後再試。",
-      unknown: "發生錯誤，請稍後再試。",
-    },
+  appName: "Shortener",
+  created: "Created",
+  copy: "Copy",
+  copied: "Copied short URL",
+  total: function (n) {
+    return n.toLocaleString() + " total";
   },
-  en: {
-    appName: "Short links",
-    logout: "Log out",
-    notConfiguredTitle: "No password set",
-    notConfiguredBody: "Add a secret named ADMIN_PASSWORD to this Worker in the Cloudflare dashboard, then reload this page.",
-    loginTitle: "Log in",
-    password: "Password",
-    login: "Log in",
-    createTitle: "New short link",
-    targetUrl: "Destination URL",
-    slug: "Slug",
-    slugHint: "Picked at random. Change it if you like.",
-    slugPlaceholder: "Fills in once you enter a URL",
-    reroll: "Pick another",
-    note: "Note (optional)",
-    noteLabel: "Note",
-    notePlaceholder: "Helps you find it later",
-    create: "Create",
-    created: "Created",
-    copy: "Copy",
-    copied: "Copied",
-    linksTitle: "All links",
-    total: (n) => `${n} total`,
-    searchPlaceholder: "Search slugs, URLs or notes",
-    noLinks: "No links yet. Create your first one above.",
-    noResults: "No links match your search.",
-    prev: "Previous",
-    next: "Next",
-    pageInfo: (page, pages) => `${page} / ${pages}`,
-    clicks: (n) => `${n.toLocaleString()} ${n === 1 ? "click" : "clicks"}`,
-    justNow: "just now",
-    edit: "Edit",
-    delete: "Delete",
-    editTitle: "Edit link",
-    renameWarning: (slug) => `After renaming, the old "${slug}" stops working, including anywhere you already shared it.`,
-    cancel: "Cancel",
-    save: "Save",
-    saved: "Saved",
-    deleteTitle: "Delete link?",
-    deleteConfirm: (slug) => `"${slug}" will stop working. This can't be undone.`,
-    deleted: "Deleted",
-    importTitle: "Import from old KV",
-    importBody: "A LEGACY_KV binding was found. You can import links from an old Url-Shorten-Worker here. Slugs that already exist are skipped.",
-    importButton: "Start import",
-    importing: "Importing…",
-    importDone: (imported, skipped) => `Imported ${imported}, skipped ${skipped}.`,
-    errors: {
-      wrong_password: "Wrong password.",
-      wrongPasswordRemaining: (n) =>
-        n > 0 ? `Wrong password. ${n} ${n === 1 ? "try" : "tries"} left.` : "Wrong password. No tries left; please wait 15 minutes.",
-      too_many_attempts: (minutes) => `Too many attempts. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`,
-      not_configured: "ADMIN_PASSWORD is not set.",
-      invalid_url: "Enter a full URL starting with http:// or https://.",
-      invalid_slug: "Slugs may contain letters, digits and - _ . ~, can't start with a dot, and are at most 64 characters.",
-      reserved_slug: "That slug is reserved. Please pick another.",
-      slug_taken: "That slug is already taken.",
-      invalid_note: "Notes are limited to 500 characters.",
-      not_found: "That link no longer exists.",
-      network: "Network error. Please try again.",
-      unknown: "Something went wrong. Please try again.",
+  noLinksTitle: "No links yet",
+  noLinksDesc: "Create your first short link above.",
+  noResultsTitle: "No links found",
+  noResultsDesc: "Try a different search term or create a new link.",
+  pageInfo: function (page, pages) {
+    return page + " / " + pages;
+  },
+  clicks: function (n) {
+    return n.toLocaleString() + (n === 1 ? " click" : " clicks");
+  },
+  justNow: "just now",
+  renameWarning: function (slug) {
+    return 'After renaming, the old "' + slug + '" stops working immediately, including anywhere you already shared it.';
+  },
+  saved: "Link updated",
+  deleteConfirm: function (slug) {
+    return '"' + location.host + "/" + slug + '" will stop redirecting immediately. This cannot be undone.';
+  },
+  deleted: "Link deleted",
+  importButton: "Start import",
+  importing: "Importing…",
+  importDone: function (imported, skipped) {
+    return "Imported " + imported + ", skipped " + skipped + ".";
+  },
+  errors: {
+    wrong_password: "Wrong password.",
+    wrongPasswordRemaining: function (n) {
+      if (n > 0) {
+        return "Wrong password. " + n + (n === 1 ? " try" : " tries") + " left.";
+      }
+      return "Wrong password. No tries left; please wait 15 minutes.";
     },
+    too_many_attempts: function (minutes) {
+      return "Too many attempts. Try again in " + minutes + (minutes === 1 ? " minute." : " minutes.");
+    },
+    not_configured: "ADMIN_PASSWORD is not set.",
+    invalid_url: "Enter a full URL starting with http:// or https://.",
+    invalid_slug: "Slugs may contain letters, digits, and - _ . ~, can't start with a dot, and are at most 64 characters.",
+    reserved_slug: "That slug is reserved. Please pick another.",
+    slug_taken: "That slug is already taken.",
+    invalid_note: "Notes are limited to 500 characters.",
+    not_found: "That link no longer exists.",
+    network: "Could not reach the server. Please try again.",
+    unknown: "Something went wrong. Please try again.",
   },
 };
 
 const PAGE_SIZE = 20;
-const $ = (id) => document.getElementById(id);
+const $ = function (id) {
+  return document.getElementById(id);
+};
 
 const state = {
-  lang: pickLanguage(),
   query: "",
+  sort: "newest",
   page: 1,
   total: 0,
   items: [],
   editing: null,
 };
 
-function pickLanguage() {
-  try {
-    const saved = localStorage.getItem("lang");
-    if (saved === "zh" || saved === "en") return saved;
-  } catch {}
-  return "en";
-}
-
-function t(key, ...args) {
-  const value = MESSAGES[state.lang][key];
-  return typeof value === "function" ? value(...args) : value;
-}
-
-function errorText(code, ...args) {
-  const errors = MESSAGES[state.lang].errors;
-  const value = errors[code] ?? errors.unknown;
-  return typeof value === "function" ? value(...args) : value;
-}
-
-function applyLanguage() {
-  document.documentElement.lang = state.lang === "zh" ? "zh-Hant" : "en";
-  document.title = `${location.host} · ${t("appName")}`;
-  $("lang-toggle").textContent = state.lang === "zh" ? "EN" : "中文";
-  for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
-  for (const el of document.querySelectorAll("[data-i18n-placeholder]")) el.placeholder = t(el.dataset.i18nPlaceholder);
-  for (const el of document.querySelectorAll("[data-i18n-title]")) el.title = t(el.dataset.i18nTitle);
+function errorText(code) {
+  const args = Array.prototype.slice.call(arguments, 1);
+  const value = MESSAGES.errors[code] !== undefined ? MESSAGES.errors[code] : MESSAGES.errors.unknown;
+  return typeof value === "function" ? value.apply(null, args) : value;
 }
 
 // --- API ---
 
 class ApiError extends Error {
-  constructor(code, status, data = {}) {
+  constructor(code, status, data) {
     super(code);
     this.code = code;
     this.status = status;
-    this.data = data;
+    this.data = data || {};
   }
 }
 
-async function api(path, options = {}) {
+async function api(path, options) {
+  const opts = options || {};
+  const controller = new AbortController();
+  const timeout = setTimeout(function () {
+    controller.abort();
+  }, 10000);
+
   let response;
   try {
     response = await fetch(path, {
-      method: options.method ?? "GET",
-      headers: options.body ? { "Content-Type": "application/json" } : undefined,
-      body: options.body ? JSON.stringify(options.body) : undefined,
+      method: opts.method !== undefined ? opts.method : "GET",
+      headers: opts.body ? { "Content-Type": "application/json" } : undefined,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
       credentials: "same-origin",
+      signal: controller.signal,
     });
-  } catch {
+  } catch (err) {
     throw new ApiError("network", 0);
+  } finally {
+    clearTimeout(timeout);
   }
-  const data = await response.json().catch(() => ({}));
+
+  const data = await response.json().catch(function () {
+    return {};
+  });
+
   if (response.status === 401 && data.error === "unauthorized") {
     showView("login");
     throw new ApiError("unauthorized", 401);
   }
-  if (!response.ok) throw new ApiError(data.error ?? "unknown", response.status, data);
+
+  if (!response.ok) {
+    throw new ApiError(data.error !== undefined ? data.error : "unknown", response.status, data);
+  }
+
   return data;
 }
 
-// --- Helpers ---
+// --- UI Helpers ---
 
 function showView(name) {
-  for (const id of ["loading", "not-configured", "login", "app"]) $(id).hidden = id !== name;
-  $("logout").hidden = name !== "app";
+  const views = ["loading", "not-configured", "login", "app"];
+  for (let i = 0; i < views.length; i++) {
+    const el = $(views[i]);
+    if (el) el.hidden = views[i] !== name;
+  }
+  const topbar = $("topbar");
+  if (topbar) topbar.hidden = name !== "app";
+  const logout = $("logout");
+  if (logout) logout.hidden = name !== "app";
 }
 
 function shortUrl(slug) {
-  return `${location.origin}/${slug}`;
+  return location.origin + "/" + slug;
 }
 
 function shortHref(slug) {
-  return `${location.origin}/${encodeURIComponent(slug)}`;
+  return location.origin + "/" + encodeURIComponent(slug);
 }
 
 function showError(el, error) {
-  if (error.code === "unauthorized") return;
+  if (!el || error.code === "unauthorized") return;
   el.textContent = errorText(error.code);
   el.hidden = false;
 }
 
 let toastTimer;
-function toast(message) {
+function toast(message, isError) {
   const el = $("toast");
-  el.textContent = message;
+  const text = $("toast-text");
+  if (!el || !text) return;
+  text.textContent = message;
+  el.classList.toggle("toast-error", Boolean(isError));
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (el.hidden = true), 2200);
+  toastTimer = setTimeout(function () {
+    el.hidden = true;
+  }, 2400);
 }
 
+// Clipboard helper with fallback (avoids native prompt dialogs)
 async function copy(text) {
   try {
     await navigator.clipboard.writeText(text);
-    toast(t("copied"));
-  } catch {
-    window.prompt("", text);
+    toast(MESSAGES.copied);
+  } catch (err) {
+    try {
+      const helper = document.createElement("textarea");
+      helper.value = text;
+      helper.setAttribute("readonly", "");
+      helper.style.position = "fixed";
+      helper.style.opacity = "0";
+      document.body.appendChild(helper);
+      helper.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(helper);
+      if (ok) toast(MESSAGES.copied);
+      else toast("Copy failed — select link manually", true);
+    } catch (fallbackErr) {
+      toast("Copy failed — select link manually", true);
+    }
+  }
+}
+
+function getHostInitial(rawUrl) {
+  try {
+    const host = new URL(rawUrl).hostname.replace(/^www\./, "");
+    return host.charAt(0).toUpperCase() || "L";
+  } catch (err) {
+    return "L";
   }
 }
 
 function formatDate(seconds) {
   const date = new Date(seconds * 1000);
   const diff = (date.getTime() - Date.now()) / 1000;
-  const rtf = new Intl.RelativeTimeFormat(state.lang === "zh" ? "zh-Hant" : "en", { numeric: "auto" });
+  const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
   const units = [
     ["year", 31536000],
     ["month", 2592000],
@@ -249,38 +212,73 @@ function formatDate(seconds) {
     ["hour", 3600],
     ["minute", 60],
   ];
-  for (const [unit, size] of units) {
+  for (let i = 0; i < units.length; i++) {
+    const unit = units[i][0];
+    const size = units[i][1];
     if (Math.abs(diff) >= size) return rtf.format(Math.round(diff / size), unit);
   }
-  return t("justNow");
+  return MESSAGES.justNow;
 }
 
 function fullDate(seconds) {
-  return new Date(seconds * 1000).toLocaleString(state.lang === "zh" ? "zh-Hant" : "en");
+  return new Date(seconds * 1000).toLocaleString("en");
 }
 
-// --- Link list ---
+// --- Link List & KPI Stats ---
 
 let listRequest = 0;
 
 async function loadLinks() {
   const requestId = ++listRequest;
-  const params = new URLSearchParams({ page: String(state.page), pageSize: String(PAGE_SIZE) });
+  const params = new URLSearchParams({
+    page: String(state.page),
+    pageSize: String(PAGE_SIZE),
+  });
   if (state.query) params.set("q", state.query);
+
   try {
-    const data = await api(`/api/links?${params}`);
-    // Ignore responses that arrive after a newer search was started.
+    const data = await api("/api/links?" + params.toString());
+    // Ignore stale responses if the user typed a newer search query
     if (requestId !== listRequest) return;
+
     state.items = data.items;
     state.total = data.total;
+
     const pages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
     if (state.page > pages) {
       state.page = pages;
       return loadLinks();
     }
+
     renderLinks();
   } catch (error) {
-    if (error.code !== "unauthorized") toast(errorText(error.code));
+    if (error.code !== "unauthorized") toast(errorText(error.code), true);
+  }
+}
+
+function renderStats(pages) {
+  $("stat-total-label").textContent = state.query ? "Matching links" : "Total links";
+  $("stat-total").textContent = state.total.toLocaleString();
+
+  // /api/links returns one page at a time; clarify label when multiple pages exist
+  const isMultiPage = pages > 1;
+  $("stat-clicks-label").textContent = isMultiPage ? "Clicks (this page)" : "Total clicks";
+  $("stat-top-label").textContent = isMultiPage ? "Top link (this page)" : "Top link";
+
+  const pageClicks = state.items.reduce(function (sum, item) {
+    return sum + item.clicks;
+  }, 0);
+  $("stat-clicks").textContent = pageClicks.toLocaleString();
+
+  if (state.items.length > 0) {
+    const top = state.items.reduce(function (best, cur) {
+      return cur.clicks > best.clicks ? cur : best;
+    });
+    $("stat-top-slug").textContent = "/" + top.slug;
+    $("stat-top-count").textContent = MESSAGES.clicks(top.clicks);
+  } else {
+    $("stat-top-slug").textContent = "—";
+    $("stat-top-count").textContent = "";
   }
 }
 
@@ -289,44 +287,75 @@ function renderLinks() {
   const template = $("link-template");
   list.replaceChildren();
 
-  for (const link of state.items) {
+  // Sort the currently loaded page client-side (no backend API change needed)
+  const visibleItems = state.items.slice().sort(function (a, b) {
+    if (state.sort === "clicks") return b.clicks - a.clicks;
+    if (state.sort === "alpha") return a.slug.localeCompare(b.slug);
+    return b.created_at - a.created_at;
+  });
+
+  visibleItems.forEach(function (link) {
     const item = template.content.firstElementChild.cloneNode(true);
+
+    // Host monogram avatar with deterministic accent tint
+    const initial = getHostInitial(link.url);
+    const avatar = item.querySelector(".avatar");
+    avatar.textContent = initial;
+    avatar.dataset.tint = String(initial.charCodeAt(0) % 5);
+
+    // Short domain + highlighted slug (built safely via text nodes to prevent XSS)
     const slugEl = item.querySelector(".slug");
-    slugEl.textContent = `/${link.slug}`;
+    const hostSpan = document.createTextNode(location.host + "/");
+    const slugAccent = document.createElement("span");
+    slugAccent.className = "slug-accent";
+    slugAccent.textContent = link.slug;
+    slugEl.replaceChildren(hostSpan, slugAccent);
     slugEl.href = shortHref(link.slug);
-    item.querySelector(".copy").title = t("copy");
-    item.querySelector(".copy").addEventListener("click", () => copy(shortUrl(link.slug)));
+
+    item.querySelector(".copy").addEventListener("click", function () {
+      copy(shortUrl(link.slug));
+    });
+
     const target = item.querySelector(".target");
     target.textContent = link.url;
     target.href = link.url;
     target.title = link.url;
+
     item.querySelector(".note").textContent = link.note;
-    item.querySelector(".clicks").textContent = t("clicks", link.clicks);
+    item.querySelector(".clicks").textContent = MESSAGES.clicks(link.clicks);
+
     const date = item.querySelector(".date");
     date.textContent = formatDate(link.created_at);
     date.title = fullDate(link.created_at);
-    const editButton = item.querySelector(".edit");
-    editButton.textContent = t("edit");
-    editButton.addEventListener("click", () => openEdit(link));
-    const deleteButton = item.querySelector(".delete");
-    deleteButton.textContent = t("delete");
-    deleteButton.addEventListener("click", () => confirmDelete(link));
+
+    item.querySelector(".visit").href = shortHref(link.slug);
+    item.querySelector(".edit").addEventListener("click", function () {
+      openEdit(link);
+    });
+    item.querySelector(".delete").addEventListener("click", function () {
+      confirmDelete(link);
+    });
+
     list.append(item);
-  }
+  });
 
   const pages = Math.max(1, Math.ceil(state.total / PAGE_SIZE));
-  $("total").textContent = t("total", state.total);
-  $("empty").hidden = state.items.length > 0;
-  $("empty").textContent = state.query ? t("noResults") : t("noLinks");
+  renderStats(pages);
+
+  $("total").textContent = MESSAGES.total(state.total);
+  $("empty").hidden = visibleItems.length > 0;
+  $("empty-title").textContent = state.query ? MESSAGES.noResultsTitle : MESSAGES.noLinksTitle;
+  $("empty-desc").textContent = state.query ? MESSAGES.noResultsDesc : MESSAGES.noLinksDesc;
+
   $("pager").hidden = pages <= 1;
-  $("page-info").textContent = t("pageInfo", state.page, pages);
+  $("page-info").textContent = MESSAGES.pageInfo(state.page, pages);
   $("prev").disabled = state.page <= 1;
   $("next").disabled = state.page >= pages;
 }
 
 // --- Create ---
 
-// Same alphabet and length as randomSlug() in src/links.ts.
+// Same alphabet and length as randomSlug() in src/links.ts
 const SLUG_ALPHABET = "ABCDEFGHJKMNPQRSTWXYZabcdefhijkmnprstwxyz2345678";
 const RANDOM_SLUG_LENGTH = 6;
 
@@ -334,14 +363,17 @@ function randomSlug() {
   const limit = 256 - (256 % SLUG_ALPHABET.length);
   let slug = "";
   while (slug.length < RANDOM_SLUG_LENGTH) {
-    for (const byte of crypto.getRandomValues(new Uint8Array(RANDOM_SLUG_LENGTH * 2))) {
-      if (byte < limit && slug.length < RANDOM_SLUG_LENGTH) slug += SLUG_ALPHABET[byte % SLUG_ALPHABET.length];
+    const bytes = crypto.getRandomValues(new Uint8Array(RANDOM_SLUG_LENGTH * 2));
+    for (let i = 0; i < bytes.length; i++) {
+      const byte = bytes[i];
+      if (byte < limit && slug.length < RANDOM_SLUG_LENGTH) {
+        slug += SLUG_ALPHABET[byte % SLUG_ALPHABET.length];
+      }
     }
   }
   return slug;
 }
 
-// True while the slug field holds a slug we picked rather than one the user typed.
 let slugIsRandom = false;
 
 function setRandomSlug(slug) {
@@ -368,30 +400,41 @@ async function onCreate(event) {
   const button = form.querySelector("button[type=submit]");
   $("create-error").hidden = true;
   button.disabled = true;
+
   try {
     let link;
     for (let attempt = 0; ; attempt++) {
       try {
-        ({ link } = await api("/api/links", {
+        const res = await api("/api/links", {
           method: "POST",
-          body: { url: form.url.value, slug: form.slug.value, note: form.note.value },
-        }));
+          body: {
+            url: form.url.value,
+            slug: form.slug.value,
+            note: form.note.value,
+          },
+        });
+        link = res.link;
         break;
       } catch (error) {
-        // A picked slug clashing with an existing one is rare; just pick again.
+        // Retry automatically if a random slug collides with an existing one
         if (error.code !== "slug_taken" || !slugIsRandom || attempt >= 3) throw error;
         setRandomSlug(randomSlug());
       }
     }
+
     form.reset();
     setRandomSlug("");
+
     const resultLink = $("result-link");
     resultLink.textContent = shortUrl(link.slug);
     resultLink.href = shortHref(link.slug);
     $("create-result").hidden = false;
+
     state.query = "";
     state.page = 1;
     $("search").value = "";
+
+    toast("Created /" + link.slug);
     await loadLinks();
   } catch (error) {
     showError($("create-error"), error);
@@ -415,7 +458,7 @@ function openEdit(link) {
 
 function onEditSlugInput(event) {
   const warning = $("rename-warning");
-  warning.textContent = t("renameWarning", state.editing.slug);
+  warning.textContent = MESSAGES.renameWarning(state.editing.slug);
   warning.hidden = event.target.value.trim() === state.editing.slug;
 }
 
@@ -425,13 +468,18 @@ async function onEditSubmit(event) {
   const button = form.querySelector("button[type=submit]");
   $("edit-error").hidden = true;
   button.disabled = true;
+
   try {
-    await api(`/api/links/${encodeURIComponent(state.editing.slug)}`, {
+    await api("/api/links/" + encodeURIComponent(state.editing.slug), {
       method: "PATCH",
-      body: { slug: form.slug.value, url: form.url.value, note: form.note.value },
+      body: {
+        slug: form.slug.value,
+        url: form.url.value,
+        note: form.note.value,
+      },
     });
     $("edit-dialog").close();
-    toast(t("saved"));
+    toast(MESSAGES.saved);
     await loadLinks();
   } catch (error) {
     showError($("edit-error"), error);
@@ -446,51 +494,59 @@ let pendingDelete = null;
 
 function confirmDelete(link) {
   pendingDelete = link;
-  $("confirm-text").textContent = t("deleteConfirm", link.slug);
+  $("confirm-text").textContent = MESSAGES.deleteConfirm(link.slug);
   $("confirm-dialog").showModal();
 }
 
-// The form uses method="dialog", so either button closes the dialog by itself.
 async function onConfirmSubmit(event) {
   const link = pendingDelete;
   pendingDelete = null;
   if (!link || event.submitter?.value !== "confirm") return;
+
   try {
-    await api(`/api/links/${encodeURIComponent(link.slug)}`, { method: "DELETE", body: {} });
-    toast(t("deleted"));
+    await api("/api/links/" + encodeURIComponent(link.slug), {
+      method: "DELETE",
+      body: {},
+    });
+    toast(MESSAGES.deleted);
     await loadLinks();
   } catch (error) {
-    if (error.code !== "unauthorized") toast(errorText(error.code));
+    if (error.code !== "unauthorized") toast(errorText(error.code), true);
   }
 }
 
-// --- Import ---
+// --- Legacy KV Import ---
 
 async function onImport() {
   const button = $("import");
   const output = $("import-result");
   button.disabled = true;
-  button.textContent = t("importing");
+  button.textContent = MESSAGES.importing;
+
   try {
     const result = await api("/api/import-kv", { method: "POST", body: {} });
-    const lines = [t("importDone", result.imported, result.skipped.length)];
-    for (const { key, reason } of result.skipped) lines.push(`- ${key}: ${reason}`);
+    const lines = [MESSAGES.importDone(result.imported, result.skipped.length)];
+    for (let i = 0; i < result.skipped.length; i++) {
+      const entry = result.skipped[i];
+      lines.push("- " + entry.key + ": " + entry.reason);
+    }
     output.textContent = lines.join("\n");
     output.hidden = false;
     await loadLinks();
   } catch (error) {
-    if (error.code !== "unauthorized") toast(errorText(error.code));
+    if (error.code !== "unauthorized") toast(errorText(error.code), true);
   } finally {
     button.disabled = false;
-    button.textContent = t("importButton");
+    button.textContent = MESSAGES.importButton;
   }
 }
 
-// --- Session ---
+// --- Session & Initialization ---
 
 async function enterApp(session) {
   showView("app");
-  $("import-card").hidden = !session.legacyKv;
+  const importCard = $("import-card");
+  if (importCard) importCard.hidden = !session.legacyKv;
   await loadLinks();
 }
 
@@ -500,14 +556,32 @@ async function onLogin(event) {
   const button = form.querySelector("button[type=submit]");
   $("login-error").hidden = true;
   button.disabled = true;
+
   try {
-    await api("/api/login", { method: "POST", body: { password: form.password.value } });
+    await api("/api/login", {
+      method: "POST",
+      body: { password: form.password.value },
+    });
     form.reset();
+
+    const pwdInput = $("login-password");
+    if (pwdInput) pwdInput.type = "password";
+    const eye = $("icon-eye");
+    const eyeOff = $("icon-eye-off");
+    const toggle = $("toggle-password");
+    if (eye) eye.hidden = false;
+    if (eyeOff) eyeOff.hidden = true;
+    if (toggle) {
+      toggle.setAttribute("aria-label", "Show password");
+      toggle.title = "Show password";
+    }
+
     await enterApp(await api("/api/session"));
   } catch (error) {
     const el = $("login-error");
     if (error.code === "too_many_attempts") {
-      el.textContent = errorText(error.code, Math.ceil(error.data.retryAfter / 60));
+      const minutes = Math.max(1, Math.ceil((error.data.retryAfter || 60) / 60));
+      el.textContent = errorText(error.code, minutes);
       el.hidden = false;
     } else if (error.code === "wrong_password" && Number.isInteger(error.data.remaining)) {
       el.textContent = errorText("wrongPasswordRemaining", error.data.remaining);
@@ -521,67 +595,128 @@ async function onLogin(event) {
 }
 
 async function onLogout() {
-  await api("/api/logout", { method: "POST", body: {} }).catch(() => {});
+  await api("/api/logout", { method: "POST", body: {} }).catch(function () {});
   state.items = [];
-  $("links").replaceChildren();
-  $("create-result").hidden = true;
+  state.total = 0;
+  state.page = 1;
+  state.query = "";
+  const linksEl = $("links");
+  if (linksEl) linksEl.replaceChildren();
+  const resultEl = $("create-result");
+  if (resultEl) resultEl.hidden = true;
   showView("login");
 }
 
+function bindDialogBackdropClose(dialog) {
+  if (!dialog) return;
+  dialog.addEventListener("click", function (event) {
+    if (event.target === dialog) dialog.close();
+  });
+}
+
 async function init() {
-  applyLanguage();
-  $("site-name").textContent = location.host;
-  for (const el of document.querySelectorAll(".prefix")) {
-    el.textContent = `${location.host}/`;
-    el.title = `${location.origin}/`;
-  }
+  try {
+    document.title = location.host + " · " + MESSAGES.appName;
+    const siteName = $("site-name");
+    if (siteName) siteName.textContent = location.host;
+    const loginHost = $("login-host");
+    if (loginHost) loginHost.textContent = location.host;
 
-  $("lang-toggle").addEventListener("click", () => {
-    state.lang = state.lang === "zh" ? "en" : "zh";
-    try {
-      localStorage.setItem("lang", state.lang);
-    } catch {}
-    applyLanguage();
-    renderLinks();
-  });
-  $("logout").addEventListener("click", onLogout);
-  $("login-form").addEventListener("submit", onLogin);
-  $("create-form").addEventListener("submit", onCreate);
-  $("create-form").url.addEventListener("input", onCreateUrlInput);
-  $("create-form").slug.addEventListener("input", onCreateSlugInput);
-  $("reroll").addEventListener("click", () => setRandomSlug(randomSlug()));
-  $("edit-form").slug.addEventListener("input", onEditSlugInput);
-  $("result-copy").addEventListener("click", () => copy($("result-link").textContent));
-  $("edit-form").addEventListener("submit", onEditSubmit);
-  $("edit-cancel").addEventListener("click", () => $("edit-dialog").close());
-  $("confirm-form").addEventListener("submit", onConfirmSubmit);
-  $("import").addEventListener("click", onImport);
-  $("prev").addEventListener("click", () => {
-    state.page--;
-    loadLinks();
-  });
-  $("next").addEventListener("click", () => {
-    state.page++;
-    loadLinks();
-  });
+    const prefixes = document.querySelectorAll(".prefix");
+    for (let i = 0; i < prefixes.length; i++) {
+      prefixes[i].textContent = location.host + "/";
+      prefixes[i].title = location.origin + "/";
+    }
 
-  let searchTimer;
-  $("search").addEventListener("input", (event) => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => {
-      state.query = event.target.value.trim();
-      state.page = 1;
+    $("toggle-password")?.addEventListener("click", function () {
+      const input = $("login-password");
+      if (!input) return;
+      const showing = input.type === "password";
+      input.type = showing ? "text" : "password";
+      const eye = $("icon-eye");
+      const eyeOff = $("icon-eye-off");
+      if (eye) eye.hidden = showing;
+      if (eyeOff) eyeOff.hidden = !showing;
+      const label = showing ? "Hide password" : "Show password";
+      const toggle = $("toggle-password");
+      if (toggle) {
+        toggle.setAttribute("aria-label", label);
+        toggle.title = label;
+      }
+    });
+
+    $("logout")?.addEventListener("click", onLogout);
+    $("login-form")?.addEventListener("submit", onLogin);
+
+    const createForm = $("create-form");
+    createForm?.addEventListener("submit", onCreate);
+    createForm?.url?.addEventListener("input", onCreateUrlInput);
+    createForm?.slug?.addEventListener("input", onCreateSlugInput);
+
+    $("reroll")?.addEventListener("click", function () {
+      setRandomSlug(randomSlug());
+    });
+
+    $("edit-form")?.slug?.addEventListener("input", onEditSlugInput);
+    $("result-copy")?.addEventListener("click", function () {
+      const resultLink = $("result-link");
+      copy(resultLink ? resultLink.textContent : "");
+    });
+    $("edit-form")?.addEventListener("submit", onEditSubmit);
+    $("edit-cancel")?.addEventListener("click", function () {
+      $("edit-dialog")?.close();
+    });
+    $("edit-close")?.addEventListener("click", function () {
+      $("edit-dialog")?.close();
+    });
+    $("confirm-form")?.addEventListener("submit", onConfirmSubmit);
+    $("import")?.addEventListener("click", onImport);
+
+    $("sort")?.addEventListener("change", function (event) {
+      state.sort = event.target.value;
+      renderLinks();
+    });
+
+    bindDialogBackdropClose($("edit-dialog"));
+    bindDialogBackdropClose($("confirm-dialog"));
+
+    $("prev")?.addEventListener("click", function () {
+      state.page--;
       loadLinks();
-    }, 250);
-  });
+    });
+    $("next")?.addEventListener("click", function () {
+      state.page++;
+      loadLinks();
+    });
+
+    let searchTimer;
+    $("search")?.addEventListener("input", function (event) {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () {
+        state.query = event.target.value.trim();
+        state.page = 1;
+        loadLinks();
+      }, 250);
+    });
+  } catch (err) {
+    console.error("Admin init error:", err);
+  }
 
   try {
     const session = await api("/api/session");
-    if (!session.configured) showView("not-configured");
+    if (session.configured === false) showView("not-configured");
     else if (session.authenticated) await enterApp(session);
     else showView("login");
-  } catch {
+  } catch (err) {
+    console.error("Session check failed:", err);
     showView("login");
+    if (err && err.code === "network") {
+      const loginErr = $("login-error");
+      if (loginErr) {
+        loginErr.textContent = MESSAGES.errors.network;
+        loginErr.hidden = false;
+      }
+    }
   }
 }
 

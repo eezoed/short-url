@@ -38,16 +38,31 @@ async function handleShortLink(
     });
   }
 
-  // Send the bare homepage straight to the admin login page (unless HOME_URL overrides it).
+  // Serve the login/admin page directly on the homepage (unless HOME_URL overrides it).
   if (url.pathname === "/") {
     const home = normalizeUrl(env.HOME_URL);
-    return new Response(null, {
-      status: 302,
-      headers: {
-        Location: home || `${url.origin}/admin`,
-        "Cache-Control": "no-store",
-      },
-    });
+    if (home) {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: home,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
+    const assetUrl = new URL("/admin/", url.origin);
+    let response = await env.ASSETS.fetch(new Request(assetUrl, request));
+    // Follow internal canonicalization redirect if html_handling drops trailing slashes.
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get("Location");
+      if (location) {
+        response = await env.ASSETS.fetch(
+          new Request(new URL(location, url.origin), request),
+        );
+      }
+    }
+    return response;
   }
 
   let slug: string;

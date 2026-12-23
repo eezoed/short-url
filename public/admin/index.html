@@ -4,173 +4,429 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Short links</title>
+  <meta name="theme-color" content="#09090B">
+  <title>Shortener</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/admin/style.css">
-  <script src="/admin/app.js" defer></script>
+  <link rel="stylesheet" href="/admin/style.css?v=4">
+  <script src="/admin/app.js?v=4" defer></script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <img src="/favicon.svg" alt="" width="28" height="28">
-      <span class="site-name" id="site-name"></span>
-      <span class="badge" data-i18n="appName">Short links</span>
-    </div>
-    <div class="topbar-actions">
-      <button type="button" class="btn ghost small" id="lang-toggle">中文</button>
-      <button type="button" class="btn ghost small" id="logout" hidden data-i18n="logout">登出</button>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <!-- Top Header (shown only when signed in) -->
+  <header class="topbar" id="topbar" hidden>
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-row">
+            <span class="brand-title">Shortener</span>
+            <span class="domain-pill" id="site-name"></span>
+          </div>
+          <span class="brand-subtitle">Personal Link Console</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-outline btn-sm btn-logout" id="logout" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" x2="9" y1="12" y2="12"></line>
+          </svg>
+          <span class="hide-mobile">Log out</span>
+        </button>
+      </div>
     </div>
   </header>
 
+  <!-- Loading View -->
   <main id="loading" class="center-screen">
     <div class="spinner" aria-label="Loading"></div>
   </main>
 
-  <main id="not-configured" class="center-screen" hidden>
-    <section class="card narrow">
-      <h1 data-i18n="notConfiguredTitle">尚未設定密碼</h1>
-      <p class="muted" data-i18n="notConfiguredBody">請在 Cloudflare 後台替這個 Worker 加上名為 ADMIN_PASSWORD 的 Secret，然後重新整理這個頁面。</p>
+  <!-- Missing ADMIN_PASSWORD Setup View -->
+  <main id="not-configured" class="center-screen dot-grid" hidden>
+    <section class="card auth-card">
+      <div class="auth-header">
+        <div class="auth-icon warning-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path>
+            <line x1="12" x2="12" y1="9" y2="13"></line>
+            <line x1="12" x2="12.01" y1="17" y2="17"></line>
+          </svg>
+        </div>
+        <h1 class="auth-domain">No password set</h1>
+        <p class="auth-subtitle">Add a secret named <code class="inline-code mono">ADMIN_PASSWORD</code> to this Worker in the Cloudflare dashboard, then reload this page.</p>
+      </div>
     </section>
   </main>
 
-  <main id="login" class="center-screen" hidden>
-    <form class="card narrow" id="login-form">
-      <h1 data-i18n="loginTitle">登入</h1>
+  <!-- Login View -->
+  <main id="login" class="center-screen dot-grid" hidden>
+    <form class="card auth-card" id="login-form">
+      <div class="auth-header">
+        <div class="auth-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+        </div>
+        <h1 class="auth-domain mono" id="login-host"></h1>
+        <p class="auth-subtitle">Private URL shortener • Sign in to manage links</p>
+      </div>
+
       <label class="field">
-        <span data-i18n="password">密碼</span>
-        <input type="password" name="password" autocomplete="current-password" required autofocus>
+        <span>Password</span>
+        <div class="password-wrap">
+          <input type="password" id="login-password" name="password" autocomplete="current-password" placeholder="Enter your ADMIN_PASSWORD" required autofocus>
+          <button type="button" class="icon-btn password-toggle" id="toggle-password" aria-label="Show password" title="Show password">
+            <svg id="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            <svg id="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+              <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path>
+              <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
+              <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path>
+              <line x1="2" x2="22" y1="2" y2="22"></line>
+            </svg>
+          </button>
+        </div>
       </label>
+
       <p class="form-error" id="login-error" hidden></p>
-      <button type="submit" class="btn primary block" data-i18n="login">登入</button>
+
+      <button type="submit" class="btn btn-primary btn-block btn-lg">
+        <span>Sign in to dashboard</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14"></path>
+          <path d="m12 5 7 7-7 7"></path>
+        </svg>
+      </button>
+
+      <p class="auth-footnote">Protected • Up to 5 login attempts per IP every 15 minutes.</p>
     </form>
   </main>
 
+  <!-- Main Admin Dashboard View -->
   <main id="app" class="container" hidden>
-    <section class="card">
-      <h2 data-i18n="createTitle">建立短網址</h2>
-      <form id="create-form" class="create-form">
-        <label class="field">
-          <span data-i18n="targetUrl">目標網址</span>
-          <input type="url" name="url" required placeholder="https://" autocomplete="off">
-        </label>
-        <div class="row">
-          <label class="field">
-            <span data-i18n="slug">短碼</span>
-            <div class="prefixed">
-              <span class="prefix"></span>
-              <input type="text" name="slug" autocomplete="off" spellcheck="false" data-i18n-placeholder="slugPlaceholder" placeholder="輸入網址後自動產生">
-              <button type="button" class="icon-btn reroll" id="reroll" data-i18n-title="reroll" title="換一個">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 0 1 7.4 5H17v2h6V5h-2v2.3A10 10 0 0 0 2.1 10.6l2 .4A8 8 0 0 1 12 4Zm7.9 9a8 8 0 0 1-15.3 2H7v-2H1v6h2v-2.3a10 10 0 0 0 18.9-3.3l-2-.4Z"/></svg>
-              </button>
-            </div>
-            <small class="hint" id="slug-hint" data-i18n="slugHint" hidden>已自動產生，可以改成你想要的</small>
-          </label>
-          <label class="field">
-            <span data-i18n="note">備註（選填）</span>
-            <input type="text" name="note" maxlength="500" autocomplete="off" data-i18n-placeholder="notePlaceholder" placeholder="方便之後搜尋">
-          </label>
+    <!-- KPI Summary Cards -->
+    <section class="stats-grid" aria-label="Link summary">
+      <div class="stat-card">
+        <div class="stat-top">
+          <span class="stat-label" id="stat-total-label">Total links</span>
+          <span class="stat-icon icon-indigo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+            </svg>
+          </span>
         </div>
-        <p class="form-error" id="create-error" hidden></p>
-        <div class="form-actions">
-          <button type="submit" class="btn primary" data-i18n="create">建立</button>
+        <p class="stat-value" id="stat-total">0</p>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-top">
+          <span class="stat-label" id="stat-clicks-label">Total clicks</span>
+          <span class="stat-icon icon-emerald" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+          </span>
         </div>
-      </form>
-      <div class="result" id="create-result" hidden>
-        <span class="result-label" data-i18n="created">已建立</span>
-        <a class="result-link" id="result-link" target="_blank" rel="noopener"></a>
-        <button type="button" class="btn small" id="result-copy" data-i18n="copy">複製</button>
+        <p class="stat-value" id="stat-clicks">0</p>
+      </div>
+
+      <div class="stat-card stat-card-wide">
+        <div class="stat-top">
+          <span class="stat-label" id="stat-top-label">Top link</span>
+          <span class="stat-icon icon-amber" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+            </svg>
+          </span>
+        </div>
+        <div class="stat-top-row">
+          <p class="stat-value stat-slug mono" id="stat-top-slug">—</p>
+          <span class="stat-sub" id="stat-top-count"></span>
+        </div>
       </div>
     </section>
 
-    <section class="card">
-      <div class="list-header">
-        <h2 data-i18n="linksTitle">所有短網址</h2>
-        <span class="muted" id="total"></span>
+    <!-- Create Short Link Card -->
+    <section class="card card-elevated">
+      <div class="card-head">
+        <div>
+          <h2>Create short link</h2>
+          <p class="card-desc">Paste a destination URL — a clean random slug fills in automatically.</p>
+        </div>
+        <span class="status-badge">
+          <span class="status-dot" aria-hidden="true"></span>
+          302 Redirect
+        </span>
       </div>
-      <div class="search">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 0 1 5.96 12.06l4.24 4.24-1.4 1.4-4.24-4.24A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/></svg>
-        <input type="search" id="search" data-i18n-placeholder="searchPlaceholder" placeholder="搜尋短碼、網址或備註" autocomplete="off">
+
+      <form id="create-form" class="create-form">
+        <label class="field">
+          <span>Destination URL</span>
+          <div class="input-icon-wrap">
+            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            </svg>
+            <input type="url" name="url" required placeholder="https://example.com/very-long-link" autocomplete="off">
+          </div>
+        </label>
+
+        <div class="create-row">
+          <label class="field">
+            <span>Short slug</span>
+            <div class="prefixed">
+              <span class="prefix"></span>
+              <input type="text" name="slug" maxlength="64" autocomplete="off" spellcheck="false" placeholder="Fills in automatically">
+              <button type="button" class="icon-btn reroll" id="reroll" title="Pick another random slug" aria-label="Pick another random slug">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                  <path d="M3 3v5h5"></path>
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+                  <path d="M16 16h5v5"></path>
+                </svg>
+              </button>
+            </div>
+            <small class="hint" id="slug-hint" hidden>Picked at random — edit it if you like.</small>
+          </label>
+
+          <label class="field">
+            <span>Note (optional)</span>
+            <input type="text" name="note" maxlength="500" autocomplete="off" placeholder="Helps you find it later">
+          </label>
+
+          <div class="create-submit">
+            <button type="submit" class="btn btn-primary btn-block">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" x2="12" y1="5" y2="19"></line>
+                <line x1="5" x2="19" y1="12" y2="12"></line>
+              </svg>
+              <span>Create</span>
+            </button>
+          </div>
+        </div>
+
+        <p class="form-error" id="create-error" hidden></p>
+      </form>
+
+      <div class="result" id="create-result" hidden>
+        <div class="result-info">
+          <span class="result-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            Created
+          </span>
+          <a class="result-link" id="result-link" target="_blank" rel="noopener"></a>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" id="result-copy">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+          </svg>
+          <span>Copy</span>
+        </button>
       </div>
+    </section>
+
+    <!-- Link List Section -->
+    <section class="links-section">
+      <div class="list-toolbar">
+        <div class="search input-icon-wrap">
+          <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+          <input type="search" id="search" placeholder="Search slugs, URLs, or notes..." autocomplete="off">
+        </div>
+
+        <div class="toolbar-right">
+          <span class="total-label" id="total">0 total</span>
+          <select id="sort" aria-label="Sort links">
+            <option value="newest">Newest first</option>
+            <option value="clicks">Most clicked</option>
+            <option value="alpha">Slug A → Z</option>
+          </select>
+        </div>
+      </div>
+
       <ul class="links" id="links"></ul>
-      <p class="empty muted" id="empty" hidden></p>
-      <nav class="pager" id="pager" hidden>
-        <button type="button" class="btn small" id="prev" data-i18n="prev">上一頁</button>
-        <span class="muted" id="page-info"></span>
-        <button type="button" class="btn small" id="next" data-i18n="next">下一頁</button>
+
+      <div class="empty-state" id="empty" hidden>
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+        </div>
+        <p class="empty-title" id="empty-title">No links yet</p>
+        <p class="empty-desc" id="empty-desc">Create your first short link above.</p>
+      </div>
+
+      <nav class="pager" id="pager" aria-label="Pagination" hidden>
+        <button type="button" class="btn btn-outline btn-sm" id="prev">Previous</button>
+        <span class="page-info" id="page-info">1 / 1</span>
+        <button type="button" class="btn btn-outline btn-sm" id="next">Next</button>
       </nav>
     </section>
 
+    <!-- Optional Legacy KV Import Card (hidden unless LEGACY_KV is bound) -->
     <section class="card" id="import-card" hidden>
-      <h2 data-i18n="importTitle">從舊版 KV 匯入</h2>
-      <p class="muted" data-i18n="importBody">偵測到 LEGACY_KV 綁定。可以把舊版 Url-Shorten-Worker 的短網址匯入到這裡，已存在的短碼會略過。</p>
+      <h2>Import from old KV</h2>
+      <p class="card-desc">A LEGACY_KV binding was found. You can import links from an old Url-Shorten-Worker here. Slugs that already exist are skipped.</p>
       <div class="form-actions">
-        <button type="button" class="btn" id="import" data-i18n="importButton">開始匯入</button>
+        <button type="button" class="btn btn-outline" id="import">Start import</button>
       </div>
       <pre class="import-result" id="import-result" hidden></pre>
     </section>
+
+    <footer class="app-footer">
+      <span>Private URL shortener • 302 redirects preserve query strings</span>
+      <span>Powered by Cloudflare Workers &amp; D1</span>
+    </footer>
   </main>
 
+  <!-- Link Card Template -->
   <template id="link-template">
-    <li class="link">
-      <div class="link-main">
-        <div class="link-title">
-          <a class="slug" target="_blank" rel="noopener"></a>
-          <button type="button" class="icon-btn copy" data-i18n-title="copy" title="複製">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8V3Zm-3 4h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm0 2v10h10V9H5Z"/></svg>
+    <li class="link-card">
+      <div class="link-left">
+        <div class="avatar" data-tint="0" aria-hidden="true"></div>
+        <div class="link-main">
+          <div class="link-title">
+            <a class="slug" target="_blank" rel="noopener"></a>
+            <button type="button" class="copy-pill copy" title="Copy short URL" aria-label="Copy short URL">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+              </svg>
+              <span>Copy</span>
+            </button>
+            <span class="note"></span>
+          </div>
+          <div class="link-sub">
+            <a class="target" target="_blank" rel="noopener noreferrer"></a>
+            <span class="sub-dot" aria-hidden="true">•</span>
+            <span class="date"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="link-right">
+        <span class="clicks-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+          <span class="clicks"></span>
+        </span>
+        <div class="link-actions">
+          <a class="icon-btn action-visit visit" target="_blank" rel="noopener" title="Open short link" aria-label="Open short link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <line x1="10" x2="21" y1="14" y2="3"></line>
+            </svg>
+          </a>
+          <button type="button" class="icon-btn edit" title="Edit link" aria-label="Edit link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+            </svg>
+          </button>
+          <button type="button" class="icon-btn action-delete delete" title="Delete link" aria-label="Delete link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 6h18"></path>
+              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+            </svg>
           </button>
         </div>
-        <a class="target" target="_blank" rel="noopener noreferrer"></a>
-        <span class="note"></span>
-      </div>
-      <div class="link-meta">
-        <span class="clicks"></span>
-        <span class="date muted"></span>
-      </div>
-      <div class="link-actions">
-        <button type="button" class="btn small edit" data-i18n="edit">編輯</button>
-        <button type="button" class="btn small danger delete" data-i18n="delete">刪除</button>
       </div>
     </li>
   </template>
 
+  <!-- Edit Link Modal -->
   <dialog id="edit-dialog">
     <form method="dialog" id="edit-form" class="dialog-body">
-      <h2 data-i18n="editTitle">編輯短網址</h2>
+      <div class="dialog-head">
+        <h2>Edit short link</h2>
+        <button type="button" class="icon-btn" id="edit-close" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
       <label class="field">
-        <span data-i18n="slug">短碼</span>
+        <span>Slug</span>
         <div class="prefixed">
           <span class="prefix"></span>
-          <input type="text" name="slug" required autocomplete="off" spellcheck="false">
+          <input type="text" name="slug" maxlength="64" required autocomplete="off" spellcheck="false">
         </div>
         <small class="hint warning" id="rename-warning" hidden></small>
       </label>
+
       <label class="field">
-        <span data-i18n="targetUrl">目標網址</span>
+        <span>Destination URL</span>
         <input type="url" name="url" required>
       </label>
+
       <label class="field">
-        <span data-i18n="noteLabel">備註</span>
+        <span>Note</span>
         <input type="text" name="note" maxlength="500">
       </label>
+
       <p class="form-error" id="edit-error" hidden></p>
+
       <div class="form-actions">
-        <button type="button" class="btn" value="cancel" id="edit-cancel" data-i18n="cancel">取消</button>
-        <button type="submit" class="btn primary" data-i18n="save">儲存</button>
+        <button type="button" class="btn btn-outline" value="cancel" id="edit-cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save changes</button>
       </div>
     </form>
   </dialog>
 
-  <dialog id="confirm-dialog">
+  <!-- Delete Confirmation Modal -->
+  <dialog id="confirm-dialog" class="dialog-sm">
     <form method="dialog" id="confirm-form" class="dialog-body">
-      <h2 data-i18n="deleteTitle">刪除短網址？</h2>
-      <p class="muted" id="confirm-text"></p>
+      <div class="danger-icon-wrap" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 6h18"></path>
+          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+        </svg>
+      </div>
+      <div>
+        <h2>Delete short link?</h2>
+        <p class="muted dialog-copy" id="confirm-text"></p>
+      </div>
       <div class="form-actions">
-        <button type="submit" class="btn" value="cancel" data-i18n="cancel">取消</button>
-        <button type="submit" class="btn danger-solid" value="confirm" data-i18n="delete">刪除</button>
+        <button type="submit" class="btn btn-outline" value="cancel">Cancel</button>
+        <button type="submit" class="btn btn-danger-solid" value="confirm">Delete link</button>
       </div>
     </form>
   </dialog>
 
-  <div class="toast" id="toast" role="status" hidden></div>
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" hidden>
+    <svg class="toast-icon-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polyline points="20 6 9 17 4 12"></polyline>
+    </svg>
+    <svg class="toast-icon-err" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" x2="12" y1="8" y2="12"></line>
+      <line x1="12" x2="12.01" y1="16" y2="16"></line>
+    </svg>
+    <span id="toast-text"></span>
+  </div>
 </body>
 </html>

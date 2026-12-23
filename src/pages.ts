@@ -211,7 +211,13 @@ export function notFoundPage(slug?: string): Response {
     },
   );
 }
-
+export interface Env {
+  DB: D1Database;
+  ASSETS: Fetcher; // <-- make sure this line exists
+  ADMIN_PASSWORD?: string;
+  HOME_URL?: string;
+  LEGACY_KV?: KVNamespace;
+}
 export function homePage(): Response {
   return new Response(
     renderCard(

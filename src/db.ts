@@ -39,21 +39,28 @@ async function migrate(db: D1Database): Promise<void> {
   await db.prepare("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)").run();
   const row = await db.prepare("SELECT MAX(version) AS version FROM schema_version").first<{ version: number | null }>();
   const current = row?.version ?? 0;
-  if (current >= MIGRATIONS.length) return;
-  const statements = MIGRATIONS.slice(current).flat().map((sql) => db.prepare(sql));
-  statements.push(db.prepare("INSERT INTO schema_version (version) VALUES (?)").bind(MIGRATIONS.length));
-  await db.batch(statements);
+  if (current < MIGRATIONS.length) {
+    const statements = MIGRATIONS.slice(current).flat().map((sql) => db.prepare(sql));
+    statements.push(db.prepare("INSERT INTO schema_version (version) VALUES (?)").bind(MIGRATIONS.length));
+    await db.batch(statements);
+  }
+  const { results } = await db
+    .prepare("PRAGMA table_info(links)")
+    .all<{ name: string }>();
+  if (!results.some((col) => col.name === "expires_at")) {
+    await db.prepare("ALTER TABLE links ADD COLUMN expires_at INTEGER").run();
+  }
 }
 
 export async function findUrl(db: D1Database, slug: string): Promise<string | null> {
-const now = Math.floor(Date.now() / 1000);
-const row = await db
-  .prepare(
-    "SELECT url FROM links WHERE slug = ? AND (expires_at IS NULL OR expires_at > ?)",
-  )
-  .bind(slug, now)
-  .first<{ url: string }>();
-return row?.url ?? null;
+  const now = Math.floor(Date.now() / 1000);
+  const row = await db
+    .prepare(
+      "SELECT url FROM links WHERE slug = ? AND (expires_at IS NULL OR expires_at > ?)",
+    )
+    .bind(slug, now)
+    .first<{ url: string }>();
+  return row?.url ?? null;
 }
 
 export async function getLink(db: D1Database, slug: string): Promise<Link | null> {
@@ -91,17 +98,10 @@ export async function listLinks(
   };
 }
 
-const { results } = await db
-  .prepare("PRAGMA table_info(links)")
-  .all<{ name: string }>();
-if (!results.some((col) => col.name === "expires_at")) {
-  await db.prepare("ALTER TABLE links ADD COLUMN expires_at INTEGER").run();
-}
-
 /** Returns false if the slug is already taken. */
 export async function insertLink(
   db: D1Database,
-  link: { slug: string; url: string; note: string },
+  link: { slug: string; url: string; note: string; expiresAt?: number | null },
   now: number,
 ): Promise<boolean> {
   const result = await db
@@ -109,7 +109,7 @@ export async function insertLink(
       `INSERT INTO links (slug, url, note, created_at, updated_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT (slug) DO NOTHING`,
     )
-    .bind(link.slug, link.url, link.note, now, now, expiresAt: number | null)
+    .bind(link.slug, link.url, link.note, now, now, link.expiresAt ?? null)
     .run();
   return result.meta.changes > 0;
 }
@@ -118,16 +118,29 @@ export async function insertLink(
 export async function updateLink(
   db: D1Database,
   slug: string,
-  changes: { slug?: string; url?: string; note?: string },
+  changes: { slug?: string; url?: string; note?: string; expiresAt?: number | null },
   now: number,
 ): Promise<Link | null> {
+  const setExpires = changes.expiresAt !== undefined;
   return db
     .prepare(
       `UPDATE OR IGNORE links
-       SET slug = COALESCE(?, slug), url = COALESCE(?, url), note = COALESCE(?, note), updated_at = ?
+       SET slug = COALESCE(?, slug),
+           url = COALESCE(?, url),
+           note = COALESCE(?, note),
+           expires_at = CASE WHEN ? THEN ? ELSE expires_at END,
+           updated_at = ?
        WHERE slug = ? RETURNING *`,
     )
-    .bind(changes.slug ?? null, changes.url ?? null, changes.note ?? null, now, slug)
+    .bind(
+      changes.slug ?? null,
+      changes.url ?? null,
+      changes.note ?? null,
+      setExpires ? 1 : 0,
+      changes.expiresAt ?? null,
+      now,
+      slug,
+    )
     .first<Link>();
 }
 

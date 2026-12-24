@@ -9,6 +9,7 @@ const MIGRATIONS: string[][] = [
       url TEXT NOT NULL,
       note TEXT NOT NULL DEFAULT '',
       clicks INTEGER NOT NULL DEFAULT 0,
+      expires_at INTEGER,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL,
       last_clicked_at INTEGER
@@ -45,7 +46,14 @@ async function migrate(db: D1Database): Promise<void> {
 }
 
 export async function findUrl(db: D1Database, slug: string): Promise<string | null> {
-  return db.prepare("SELECT url FROM links WHERE slug = ?").bind(slug).first<string>("url");
+const now = Math.floor(Date.now() / 1000);
+const row = await db
+  .prepare(
+    "SELECT url FROM links WHERE slug = ? AND (expires_at IS NULL OR expires_at > ?)",
+  )
+  .bind(slug, now)
+  .first<{ url: string }>();
+return row?.url ?? null;
 }
 
 export async function getLink(db: D1Database, slug: string): Promise<Link | null> {
@@ -83,6 +91,13 @@ export async function listLinks(
   };
 }
 
+const { results } = await db
+  .prepare("PRAGMA table_info(links)")
+  .all<{ name: string }>();
+if (!results.some((col) => col.name === "expires_at")) {
+  await db.prepare("ALTER TABLE links ADD COLUMN expires_at INTEGER").run();
+}
+
 /** Returns false if the slug is already taken. */
 export async function insertLink(
   db: D1Database,
@@ -91,10 +106,10 @@ export async function insertLink(
 ): Promise<boolean> {
   const result = await db
     .prepare(
-      `INSERT INTO links (slug, url, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO links (slug, url, note, created_at, updated_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT (slug) DO NOTHING`,
     )
-    .bind(link.slug, link.url, link.note, now, now)
+    .bind(link.slug, link.url, link.note, now, now, expiresAt: number | null)
     .run();
   return result.meta.changes > 0;
 }

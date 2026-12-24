@@ -27,6 +27,7 @@
 
   --amber: #fbbf24;
   --amber-soft: rgba(245, 158, 11, 0.14);
+  --amber-border: rgba(245, 158, 11, 0.28);
 
   --danger: #fb7185;
   --danger-solid: #e11d48;
@@ -477,7 +478,7 @@ select {
 
 select {
   width: auto;
-  height: 40px;
+  height: 36px;
   padding: 0 12px;
   font-size: 12.5px;
   font-weight: 500;
@@ -615,6 +616,69 @@ select:focus {
 
 .create-submit .btn {
   height: 42px;
+}
+
+/* Lifetime segmented control */
+
+.lifetime-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.lifetime-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-soft);
+}
+
+.lifetime-controls,
+.edit-lifetime-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.seg-btn {
+  height: 30px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.seg-btn:hover {
+  color: var(--fg);
+}
+
+.seg-btn.is-active {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.duration-wrap select {
+  height: 36px;
+  min-width: 112px;
 }
 
 .hint {
@@ -829,7 +893,7 @@ select:focus {
 .list-toolbar .search {
   flex: 1;
   min-width: 220px;
-  max-width: 440px;
+  max-width: 400px;
 }
 
 .list-toolbar .search input {
@@ -840,7 +904,14 @@ select:focus {
 .toolbar-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.export-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .total-label {
@@ -877,6 +948,15 @@ select:focus {
 .link-card:hover {
   border-color: rgba(255, 255, 255, 0.18);
   background: #131317;
+}
+
+.link-card.is-expired {
+  border-color: rgba(244, 63, 94, 0.22);
+  opacity: 0.78;
+}
+
+.link-card.is-expired:hover {
+  opacity: 1;
 }
 
 .link-left {
@@ -963,6 +1043,37 @@ select:focus {
   border-color: rgba(129, 140, 248, 0.45);
   background: var(--accent-soft);
   color: #c7d2fe;
+}
+
+/* Expiry badges */
+
+.expiry-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.expiry-badge.is-permanent {
+  background: rgba(99, 102, 241, 0.1);
+  border-color: rgba(99, 102, 241, 0.22);
+  color: var(--accent-text);
+}
+
+.expiry-badge.is-temp {
+  background: var(--amber-soft);
+  border-color: var(--amber-border);
+  color: var(--amber);
+}
+
+.expiry-badge.is-expired {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger);
 }
 
 .note {
@@ -1134,7 +1245,7 @@ select:focus {
 /* Modals / Dialogs */
 
 dialog {
-  width: min(440px, calc(100vw - 32px));
+  width: min(460px, calc(100vw - 32px));
   padding: 0;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: var(--radius-lg);

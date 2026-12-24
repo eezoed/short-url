@@ -12,6 +12,7 @@ import { importFromKv } from "./import-kv";
 import { MAX_NOTE_LENGTH, normalizeUrl, randomSlug, validateSlug } from "./links";
 import { clearLoginAttempts, clientKey, registerLoginAttempt } from "./rate-limit";
 import type { Env } from "./types";
+import { ..., parseExpiresInDays } from "./links";
 
 const MAX_PAGE_SIZE = 100;
 const RANDOM_SLUG_ATTEMPTS = 5;

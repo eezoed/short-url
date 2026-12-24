@@ -51,8 +51,6 @@ async function handleShortLink(
       });
     }
 
-    expires_at: number | null; // Unix timestamp in seconds, or null for permanent
-
     const assetUrl = new URL("/admin/", url.origin);
     let response = await env.ASSETS.fetch(new Request(assetUrl, request));
     // Follow internal canonicalization redirect if html_handling drops trailing slashes.

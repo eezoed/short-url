@@ -120,3 +120,19 @@ export async function deleteLink(db: D1Database, slug: string): Promise<boolean>
   const result = await db.prepare("DELETE FROM links WHERE slug = ?").bind(slug).run();
   return result.meta.changes > 0;
 }
+
+const { results } = await db
+  .prepare("PRAGMA table_info(links)")
+  .all<{ name: string }>();
+if (!results.some((col) => col.name === "expires_at")) {
+  await db.prepare("ALTER TABLE links ADD COLUMN expires_at INTEGER").run();
+}
+
+const now = Math.floor(Date.now() / 1000);
+const row = await db
+  .prepare(
+    "SELECT url FROM links WHERE slug = ? AND (expires_at IS NULL OR expires_at > ?)",
+  )
+  .bind(slug, now)
+  .first<{ url: string }>();
+return row?.url ?? null;

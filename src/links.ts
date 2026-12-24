@@ -58,3 +58,19 @@ export function withQuery(target: string, search: string): string {
   }
   return url.toString();
 }
+
+export const TEMP_DURATIONS = [30, 45, 60] as const;
+export type TempDuration = (typeof TEMP_DURATIONS)[number];
+
+export function parseExpiresInDays(
+  value: unknown,
+): { ok: true; days: TempDuration | null } | { ok: false; error: "invalid_duration" } {
+  if (value === null) return { ok: true, days: null };
+  if (
+    typeof value === "number" &&
+    (TEMP_DURATIONS as readonly number[]).includes(value)
+  ) {
+    return { ok: true, days: value as TempDuration };
+  }
+  return { ok: false, error: "invalid_duration" };
+}

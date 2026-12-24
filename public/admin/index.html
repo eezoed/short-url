@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#09090B">
   <title>Shortener</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/admin/style.css?v=4">
-  <script src="/admin/app.js?v=4" defer></script>
+  <link rel="stylesheet" href="/admin/style.css?v=5">
+  <script src="/admin/app.js?v=5" defer></script>
 </head>
 <body>
   <div class="ambient-glow" aria-hidden="true"></div>
@@ -218,6 +218,25 @@
           </div>
         </div>
 
+        <!-- Link Lifetime Selector -->
+        <div class="lifetime-bar">
+          <span class="lifetime-label">Link lifetime</span>
+          <div class="lifetime-controls">
+            <div class="segmented" role="group" aria-label="Link lifetime">
+              <button type="button" class="seg-btn is-active" id="create-type-perm" data-type="permanent">Permanent</button>
+              <button type="button" class="seg-btn" id="create-type-temp" data-type="temporary">Temporary</button>
+            </div>
+            <div class="duration-wrap" id="create-duration-wrap" hidden>
+              <select id="create-duration" aria-label="Temporary link duration">
+                <option value="30" selected>30 days</option>
+                <option value="45">45 days</option>
+                <option value="60">60 days</option>
+              </select>
+            </div>
+            <small class="hint" id="create-expiry-hint">Never expires</small>
+          </div>
+        </div>
+
         <p class="form-error" id="create-error" hidden></p>
       </form>
 
@@ -254,6 +273,24 @@
 
         <div class="toolbar-right">
           <span class="total-label" id="total">0 total</span>
+          <div class="export-group" role="group" aria-label="Export all links">
+            <button type="button" class="btn btn-outline btn-sm" id="export-csv" title="Download all links as CSV">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" x2="12" y1="15" y2="3"></line>
+              </svg>
+              <span>CSV</span>
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" id="export-txt" title="Download all links as TXT">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" x2="12" y1="15" y2="3"></line>
+              </svg>
+              <span>TXT</span>
+            </button>
+          </div>
           <select id="sort" aria-label="Sort links">
             <option value="newest">Newest first</option>
             <option value="clicks">Most clicked</option>
@@ -313,6 +350,7 @@
               </svg>
               <span>Copy</span>
             </button>
+            <span class="expiry-badge"></span>
             <span class="note"></span>
           </div>
           <div class="link-sub">
@@ -385,6 +423,25 @@
         <span>Note</span>
         <input type="text" name="note" maxlength="500">
       </label>
+
+      <div class="field">
+        <span>Link lifetime</span>
+        <div class="edit-lifetime-row">
+          <div class="segmented" role="group" aria-label="Edit link lifetime">
+            <button type="button" class="seg-btn is-active" id="edit-type-perm" data-type="permanent">Permanent</button>
+            <button type="button" class="seg-btn" id="edit-type-temp" data-type="temporary">Temporary</button>
+          </div>
+          <div class="duration-wrap" id="edit-duration-wrap" hidden>
+            <select id="edit-duration" aria-label="Edit temporary link duration">
+              <option value="keep" id="edit-duration-keep" hidden>Keep current</option>
+              <option value="30">30 days</option>
+              <option value="45">45 days</option>
+              <option value="60">60 days</option>
+            </select>
+          </div>
+        </div>
+        <small class="hint" id="edit-expiry-hint">Never expires</small>
+      </div>
 
       <p class="form-error" id="edit-error" hidden></p>
 

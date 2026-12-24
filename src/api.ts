@@ -9,10 +9,9 @@ import {
 } from "./auth";
 import { deleteLink, getLink, insertLink, listLinks, updateLink } from "./db";
 import { importFromKv } from "./import-kv";
-import { MAX_NOTE_LENGTH, normalizeUrl, randomSlug, validateSlug } from "./links";
+import { MAX_NOTE_LENGTH, normalizeUrl, parseExpiresInDays, randomSlug, validateSlug } from "./links";
 import { clearLoginAttempts, clientKey, registerLoginAttempt } from "./rate-limit";
 import type { Env } from "./types";
-import { ..., parseExpiresInDays } from "./links";
 
 const MAX_PAGE_SIZE = 100;
 const RANDOM_SLUG_ATTEMPTS = 5;
@@ -149,11 +148,19 @@ async function createLink(request: Request, env: Env): Promise<Response> {
   const note = readNote(body.note);
   if (note === null) return error("invalid_note", 400);
 
+  const createdAt = now();
+  let expiresAt: number | null = null;
+  if (body.expiresInDays !== undefined && body.expiresInDays !== null) {
+    const parsed = parseExpiresInDays(body.expiresInDays);
+    if (!parsed.ok) return error(parsed.error, 400);
+    expiresAt = parsed.days === null ? null : createdAt + parsed.days * 86400;
+  }
+
   const customSlug = typeof body.slug === "string" ? body.slug.trim() : "";
   if (customSlug) {
     const slugError = validateSlug(customSlug);
     if (slugError) return error(slugError, 400);
-    if (!(await insertLink(env.DB, { slug: customSlug, url, note: note ?? "" }, now()))) {
+    if (!(await insertLink(env.DB, { slug: customSlug, url, note: note ?? "", expiresAt }, createdAt))) {
       return error("slug_taken", 409);
     }
     return json({ link: await getLink(env.DB, customSlug) }, 201);
@@ -161,7 +168,7 @@ async function createLink(request: Request, env: Env): Promise<Response> {
 
   for (let attempt = 0; attempt < RANDOM_SLUG_ATTEMPTS; attempt++) {
     const slug = randomSlug();
-    if (await insertLink(env.DB, { slug, url, note: note ?? "" }, now())) {
+    if (await insertLink(env.DB, { slug, url, note: note ?? "", expiresAt }, createdAt)) {
       return json({ link: await getLink(env.DB, slug) }, 201);
     }
   }
@@ -192,7 +199,15 @@ async function editLink(request: Request, env: Env, slug: string): Promise<Respo
     }
   }
 
-  const link = await updateLink(env.DB, slug, { slug: newSlug, url, note }, now());
+  const updatedAt = now();
+  let expiresAt: number | null | undefined = undefined;
+  if (body.expiresInDays !== undefined) {
+    const parsed = parseExpiresInDays(body.expiresInDays);
+    if (!parsed.ok) return error(parsed.error, 400);
+    expiresAt = parsed.days === null ? null : updatedAt + parsed.days * 86400;
+  }
+
+  const link = await updateLink(env.DB, slug, { slug: newSlug, url, note, expiresAt }, updatedAt);
   if (link) return json({ link });
   return (await getLink(env.DB, slug)) ? error("slug_taken", 409) : error("not_found", 404);
 }

@@ -17,4 +17,5 @@ export interface Link {
   created_at: number;
   updated_at: number;
   last_clicked_at: number | null;
+  expires_at: number | null;
 }

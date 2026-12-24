@@ -33,11 +33,6 @@ const MESSAGES = {
   importDone: function (imported, skipped) {
     return "Imported " + imported + ", skipped " + skipped + ".";
   },
-  exportEmpty: "No links to export",
-  exportPreparing: "Preparing export…",
-  exportDone: function (count, format) {
-    return "Downloaded " + count.toLocaleString() + (count === 1 ? " link" : " links") + " (." + format + ")";
-  },
   errors: {
     wrong_password: "Wrong password.",
     wrongPasswordRemaining: function (n) {
@@ -55,7 +50,6 @@ const MESSAGES = {
     reserved_slug: "That slug is reserved. Please pick another.",
     slug_taken: "That slug is already taken.",
     invalid_note: "Notes are limited to 500 characters.",
-    invalid_duration: "Choose a valid duration: 30, 45, or 60 days.",
     not_found: "That link no longer exists.",
     network: "Could not reach the server. Please try again.",
     unknown: "Something went wrong. Please try again.",
@@ -74,8 +68,6 @@ const state = {
   total: 0,
   items: [],
   editing: null,
-  createType: "permanent",
-  editType: "permanent",
 };
 
 function errorText(code) {
@@ -232,111 +224,6 @@ function fullDate(seconds) {
   return new Date(seconds * 1000).toLocaleString("en");
 }
 
-function formatShortDate(ms) {
-  return new Date(ms).toLocaleDateString("en", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
-function formatTimestampForExport(seconds) {
-  if (!seconds) return "";
-  const d = new Date(seconds * 1000);
-  const pad = function (n) {
-    return String(n).padStart(2, "0");
-  };
-  return (
-    d.getFullYear() +
-    "-" +
-    pad(d.getMonth() + 1) +
-    "-" +
-    pad(d.getDate()) +
-    " " +
-    pad(d.getHours()) +
-    ":" +
-    pad(d.getMinutes()) +
-    ":" +
-    pad(d.getSeconds())
-  );
-}
-
-function getExpiryInfo(expiresAt) {
-  if (expiresAt === null || expiresAt === undefined) {
-    return {
-      status: "permanent",
-      label: "Permanent",
-      title: "Never expires",
-      isExpired: false,
-    };
-  }
-  const nowSec = Math.floor(Date.now() / 1000);
-  const remaining = expiresAt - nowSec;
-  if (remaining <= 0) {
-    return {
-      status: "expired",
-      label: "Expired",
-      title: "Expired on " + fullDate(expiresAt),
-      isExpired: true,
-    };
-  }
-  const daysLeft = Math.ceil(remaining / 86400);
-  const label = daysLeft <= 1 ? "<1d left" : daysLeft + "d left";
-  return {
-    status: "temporary",
-    label: label,
-    title: "Expires on " + fullDate(expiresAt),
-    isExpired: false,
-  };
-}
-
-// --- Lifetime Toggle Helpers ---
-
-function updateCreateLifetimeUI() {
-  const isTemp = state.createType === "temporary";
-  $("create-type-perm")?.classList.toggle("is-active", !isTemp);
-  $("create-type-temp")?.classList.toggle("is-active", isTemp);
-  const wrap = $("create-duration-wrap");
-  if (wrap) wrap.hidden = !isTemp;
-
-  const hint = $("create-expiry-hint");
-  if (!hint) return;
-  if (!isTemp) {
-    hint.textContent = "Never expires";
-  } else {
-    const days = Number($("create-duration").value) || 30;
-    const expiryMs = Date.now() + days * 86400 * 1000;
-    hint.textContent = "Expires on " + formatShortDate(expiryMs);
-  }
-}
-
-function updateEditLifetimeUI() {
-  const isTemp = state.editType === "temporary";
-  $("edit-type-perm")?.classList.toggle("is-active", !isTemp);
-  $("edit-type-temp")?.classList.toggle("is-active", isTemp);
-  const wrap = $("edit-duration-wrap");
-  if (wrap) wrap.hidden = !isTemp;
-
-  const hint = $("edit-expiry-hint");
-  if (!hint) return;
-  if (!isTemp) {
-    hint.textContent = "Never expires";
-    return;
-  }
-
-  const val = $("edit-duration").value;
-  if (val === "keep" && state.editing && state.editing.expires_at) {
-    const info = getExpiryInfo(state.editing.expires_at);
-    hint.textContent = info.isExpired
-      ? "Currently expired (" + fullDate(state.editing.expires_at) + ") — choose 30, 45, or 60 days to reactivate."
-      : "Keeps current expiry: " + fullDate(state.editing.expires_at);
-  } else {
-    const days = Number(val) || 30;
-    const expiryMs = Date.now() + days * 86400 * 1000;
-    hint.textContent = "Will expire on " + formatShortDate(expiryMs);
-  }
-}
-
 // --- Link List & KPI Stats ---
 
 let listRequest = 0;
@@ -429,22 +316,6 @@ function renderLinks() {
       copy(shortUrl(link.slug));
     });
 
-    // Expiry status badge (Permanent / Xd left / Expired)
-    const expiryInfo = getExpiryInfo(link.expires_at);
-    const expiryEl = item.querySelector(".expiry-badge");
-    if (expiryEl) {
-      expiryEl.textContent = expiryInfo.label;
-      expiryEl.title = expiryInfo.title;
-      expiryEl.classList.add(
-        expiryInfo.status === "permanent"
-          ? "is-permanent"
-          : expiryInfo.isExpired
-            ? "is-expired"
-            : "is-temp",
-      );
-    }
-    if (expiryInfo.isExpired) item.classList.add("is-expired");
-
     const target = item.querySelector(".target");
     target.textContent = link.url;
     target.href = link.url;
@@ -480,167 +351,6 @@ function renderLinks() {
   $("page-info").textContent = MESSAGES.pageInfo(state.page, pages);
   $("prev").disabled = state.page <= 1;
   $("next").disabled = state.page >= pages;
-}
-
-// --- Export All Links (CSV / TXT) ---
-
-function csvCell(value) {
-  let s = String(value === null || value === undefined ? "" : value);
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
-  if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
-  return s;
-}
-
-function triggerDownload(filename, content, mimeType) {
-  const blob = new Blob([content], { type: mimeType });
-  const blobUrl = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = blobUrl;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(function () {
-    URL.revokeObjectURL(blobUrl);
-  }, 1000);
-}
-
-async function fetchAllLinks() {
-  const all = [];
-  let page = 1;
-  let total = Infinity;
-
-  while (all.length < total && page <= 1000) {
-    const params = new URLSearchParams({
-      page: String(page),
-      pageSize: "100",
-    });
-    const data = await api("/api/links?" + params.toString());
-    const items = Array.isArray(data.items) ? data.items : [];
-    total = Number.isFinite(data.total) ? data.total : items.length;
-    if (items.length === 0) break;
-
-    for (let i = 0; i < items.length; i++) {
-      all.push(items[i]);
-    }
-    page++;
-  }
-
-  return all;
-}
-
-function buildCsv(links) {
-  const header = [
-    "Short URL",
-    "Slug",
-    "Destination URL",
-    "Clicks",
-    "Type",
-    "Expires At",
-    "Created At",
-    "Note",
-  ].join(",");
-
-  const rows = [header];
-  for (let i = 0; i < links.length; i++) {
-    const link = links[i];
-    const info = getExpiryInfo(link.expires_at);
-    const typeLabel =
-      info.status === "permanent"
-        ? "Permanent"
-        : info.isExpired
-          ? "Expired"
-          : "Temporary";
-    rows.push(
-      [
-        csvCell(shortUrl(link.slug)),
-        csvCell(link.slug),
-        csvCell(link.url),
-        csvCell(link.clicks),
-        csvCell(typeLabel),
-        csvCell(formatTimestampForExport(link.expires_at)),
-        csvCell(formatTimestampForExport(link.created_at)),
-        csvCell(link.note || ""),
-      ].join(","),
-    );
-  }
-
-  // UTF-8 BOM ensures Excel opens non-ASCII slugs/notes cleanly
-  return "\uFEFF" + rows.join("\r\n");
-}
-
-function buildTxt(links, dateStamp) {
-  const lines = [
-    "Short Links Export (" + dateStamp + ") - " + links.length + (links.length === 1 ? " link" : " links"),
-    "============================================================",
-    "",
-  ];
-
-  for (let i = 0; i < links.length; i++) {
-    const link = links[i];
-    const info = getExpiryInfo(link.expires_at);
-    const typeText =
-      info.status === "permanent"
-        ? "Permanent"
-        : info.isExpired
-          ? "Expired (" + formatTimestampForExport(link.expires_at) + ")"
-          : "Temporary (expires " + formatTimestampForExport(link.expires_at) + ")";
-
-    lines.push(shortUrl(link.slug) + " -> " + link.url);
-    const meta = [
-      "Type: " + typeText,
-      "Clicks: " + link.clicks,
-      "Created: " + formatTimestampForExport(link.created_at),
-    ];
-    if (link.note) meta.push("Note: " + link.note);
-    lines.push("  " + meta.join(" | "));
-    lines.push("");
-  }
-
-  return lines.join("\n");
-}
-
-async function onExport(format) {
-  const csvBtn = $("export-csv");
-  const txtBtn = $("export-txt");
-  if (csvBtn) csvBtn.disabled = true;
-  if (txtBtn) txtBtn.disabled = true;
-  toast(MESSAGES.exportPreparing);
-
-  try {
-    const links = await fetchAllLinks();
-    if (links.length === 0) {
-      toast(MESSAGES.exportEmpty, true);
-      return;
-    }
-
-    const d = new Date();
-    const pad = function (n) {
-      return String(n).padStart(2, "0");
-    };
-    const dateStamp = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
-
-    if (format === "csv") {
-      triggerDownload(
-        "short-links-" + dateStamp + ".csv",
-        buildCsv(links),
-        "text/csv;charset=utf-8",
-      );
-    } else {
-      triggerDownload(
-        "short-links-" + dateStamp + ".txt",
-        buildTxt(links, dateStamp),
-        "text/plain;charset=utf-8",
-      );
-    }
-
-    toast(MESSAGES.exportDone(links.length, format));
-  } catch (error) {
-    if (error.code !== "unauthorized") toast(errorText(error.code), true);
-  } finally {
-    if (csvBtn) csvBtn.disabled = false;
-    if (txtBtn) txtBtn.disabled = false;
-  }
 }
 
 // --- Create ---
@@ -691,11 +401,6 @@ async function onCreate(event) {
   $("create-error").hidden = true;
   button.disabled = true;
 
-  const expiresInDays =
-    state.createType === "temporary"
-      ? Number($("create-duration").value) || 30
-      : null;
-
   try {
     let link;
     for (let attempt = 0; ; attempt++) {
@@ -706,7 +411,6 @@ async function onCreate(event) {
             url: form.url.value,
             slug: form.slug.value,
             note: form.note.value,
-            expiresInDays: expiresInDays,
           },
         });
         link = res.link;
@@ -720,9 +424,6 @@ async function onCreate(event) {
 
     form.reset();
     setRandomSlug("");
-    state.createType = "permanent";
-    $("create-duration").value = "30";
-    updateCreateLifetimeUI();
 
     const resultLink = $("result-link");
     resultLink.textContent = shortUrl(link.slug);
@@ -750,14 +451,6 @@ function openEdit(link) {
   form.slug.value = link.slug;
   form.url.value = link.url;
   form.note.value = link.note;
-
-  const hasExpiry = link.expires_at !== null && link.expires_at !== undefined;
-  state.editType = hasExpiry ? "temporary" : "permanent";
-  const keepOption = $("edit-duration-keep");
-  if (keepOption) keepOption.hidden = !hasExpiry;
-  $("edit-duration").value = hasExpiry ? "keep" : "30";
-  updateEditLifetimeUI();
-
   $("rename-warning").hidden = true;
   $("edit-error").hidden = true;
   $("edit-dialog").showModal();
@@ -776,26 +469,14 @@ async function onEditSubmit(event) {
   $("edit-error").hidden = true;
   button.disabled = true;
 
-  const payload = {
-    slug: form.slug.value,
-    url: form.url.value,
-    note: form.note.value,
-  };
-
-  if (state.editType === "permanent") {
-    payload.expiresInDays = null;
-  } else {
-    const durationVal = $("edit-duration").value;
-    // Omit expiresInDays when keeping the current expiration date unchanged
-    if (durationVal !== "keep") {
-      payload.expiresInDays = Number(durationVal);
-    }
-  }
-
   try {
     await api("/api/links/" + encodeURIComponent(state.editing.slug), {
       method: "PATCH",
-      body: payload,
+      body: {
+        slug: form.slug.value,
+        url: form.url.value,
+        note: form.note.value,
+      },
     });
     $("edit-dialog").close();
     toast(MESSAGES.saved);
@@ -962,40 +643,6 @@ async function init() {
         toggle.setAttribute("aria-label", label);
         toggle.title = label;
       }
-    });
-
-    // Lifetime controls (Create)
-    $("create-type-perm")?.addEventListener("click", function () {
-      state.createType = "permanent";
-      updateCreateLifetimeUI();
-    });
-    $("create-type-temp")?.addEventListener("click", function () {
-      state.createType = "temporary";
-      updateCreateLifetimeUI();
-    });
-    $("create-duration")?.addEventListener("change", updateCreateLifetimeUI);
-    updateCreateLifetimeUI();
-
-    // Lifetime controls (Edit)
-    $("edit-type-perm")?.addEventListener("click", function () {
-      state.editType = "permanent";
-      updateEditLifetimeUI();
-    });
-    $("edit-type-temp")?.addEventListener("click", function () {
-      state.editType = "temporary";
-      if ($("edit-duration").value === "keep" && (!state.editing || !state.editing.expires_at)) {
-        $("edit-duration").value = "30";
-      }
-      updateEditLifetimeUI();
-    });
-    $("edit-duration")?.addEventListener("change", updateEditLifetimeUI);
-
-    // Export buttons
-    $("export-csv")?.addEventListener("click", function () {
-      onExport("csv");
-    });
-    $("export-txt")?.addEventListener("click", function () {
-      onExport("txt");
     });
 
     $("logout")?.addEventListener("click", onLogout);

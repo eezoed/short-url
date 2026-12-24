@@ -195,3 +195,23 @@ async function editLink(request: Request, env: Env, slug: string): Promise<Respo
   if (link) return json({ link });
   return (await getLink(env.DB, slug)) ? error("slug_taken", 409) : error("not_found", 404);
 }
+
+let expiresAt: number | null = null;
+if (body.expiresInDays !== undefined && body.expiresInDays !== null) {
+  const parsed = parseExpiresInDays(body.expiresInDays);
+  if (!parsed.ok) return json({ error: parsed.error }, 400);
+  expiresAt =
+    parsed.days === null
+      ? null
+      : Math.floor(Date.now() / 1000) + parsed.days * 86400;
+}
+
+let expiresAt: number | null | undefined = undefined;
+if (body.expiresInDays !== undefined) {
+  const parsed = parseExpiresInDays(body.expiresInDays);
+  if (!parsed.ok) return json({ error: parsed.error }, 400);
+  expiresAt =
+    parsed.days === null
+      ? null
+      : Math.floor(Date.now() / 1000) + parsed.days * 86400;
+}
